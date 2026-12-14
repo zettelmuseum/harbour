@@ -124,7 +124,7 @@ final class HarbourLauncher {
 }
 JAVA
 rm -f "$APP/term/src/main/java/jackpal/androidterm/HarbourInstaller.java"
-perl -0pi -e 's/\s*implementation \'org\.apache\.commons:commons-compress:[^\']+\'\n//; s/\s*implementation \'org\.tukaani:xz:[^\']+\'\n//' "$APP/term/build.gradle"
+sed -i '/commons-compress/d; /org.tukaani:xz/d' "$APP/term/build.gradle"
 if grep -Eq 'commons-compress|org.tukaani:xz|harbour.tar.xz|HarbourInstaller' "$APP/term/build.gradle" "$SERVICE"; then
   echo "Archive installer/dependencies remain" >&2; exit 1
 fi
