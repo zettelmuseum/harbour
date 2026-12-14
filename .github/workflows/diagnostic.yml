@@ -23,6 +23,10 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color .github/workflows/android.yml .github/workflows/diagnostic.yml .github/workflows/android-minimal.yml
 
+      - name: Check shell script syntax
+        run: |
+          bash -n scripts/build-harbour.sh scripts/package-droidvim-terminal.sh
+
       - name: Confirm runner and workflow event
         run: |
           echo "GitHub Actions runner started."
