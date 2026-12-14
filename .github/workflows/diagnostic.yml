@@ -80,4 +80,3 @@ jobs:
           echo "Commit: $GITHUB_SHA"
           echo "Event: $GITHUB_EVENT_NAME"
           uname -a
-
