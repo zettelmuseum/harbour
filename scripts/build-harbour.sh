@@ -73,6 +73,7 @@ export HB_BUILD_CONTRIB_DYN=no
 export HB_BUILD_SHARED=no
 export HB_BUILD_STRIP=all
 export HB_BUILD_3RDEXT=no
+export HB_BUILD_CONTRIBS=hbrun
 export HB_USER_CFLAGS="-O2 -fPIC -D__ANDROID_API__=$API"
 export HB_USER_LDFLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 export CC=clang
