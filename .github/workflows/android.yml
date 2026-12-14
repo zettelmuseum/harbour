@@ -64,6 +64,20 @@ jobs:
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;${ANDROID_NDK_VERSION}"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
 
+      - name: Save Android SDK platform and build-tools cache
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-34
+            ${{ env.ANDROID_HOME }}/build-tools/34.0.0
+          key: android-sdk-34-build-tools-34.0.0
+
+      - name: Save Android NDK cache
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.ANDROID_HOME }}/ndk/${{ env.ANDROID_NDK_VERSION }}
+          key: android-ndk-${{ runner.os }}-${{ env.ANDROID_NDK_VERSION }}
+
       - name: Cache Harbour source
         uses: actions/cache@v4
         with:
@@ -85,6 +99,12 @@ jobs:
             echo "Pinned Harbour tag no longer resolves to the recorded commit" >&2
             exit 1
           }
+
+      - name: Save pinned Harbour source archive cache
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/harbour-v3.2.0.tar.gz
+          key: harbour-source-v3.2.0-a7e5dd2b8c6b53d44c69b351f5fddf9c87854ada
 
       - name: Cache Harbour ARM64 objects and install tree
         id: harbour-cache
@@ -150,6 +170,15 @@ jobs:
             done
           done < <(find "$HARBOUR_PREFIX" -type f -perm -111 -print0)
 
+      - name: Save Harbour build cache before APK packaging
+        if: steps.harbour-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/harbour-core
+            ${{ github.workspace }}/out/harbour
+          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c-o2-page16k-fulltree-v2
+
       - name: Cache pinned DroidVim terminal checkout
         uses: actions/cache@v4
         with:
@@ -161,6 +190,12 @@ jobs:
           HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
         run: |
           bash scripts/package-droidvim-terminal.sh "$RUNNER_TEMP/package" "$HARBOUR_PREFIX"
+
+      - name: Save patched DroidVim terminal source cache
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/package/droidvim
+          key: droidvim-terminal-b33760e123edf0472a1785b7140bda8c9c77c0b4
 
       - name: Cache terminal Gradle outputs
         uses: actions/cache@v4
