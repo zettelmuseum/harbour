@@ -31,9 +31,9 @@ cd "$HARBOUR_SRC"
 # upstream README explicitly says to build the host tools first; no install
 # target is needed. This output lives under bin/linux/<compiler>/ and is
 # preserved by the Harbour source/build cache.
-echo "Building native Harbour host tools..."
+export HB_BUILD_CONTRIBS=no
+echo "Building native Harbour host core tools (without contrib)..."
 make -j"$JOBS" \
-  HB_BUILD_PARTS=compiler \
   HB_BUILD_MODE=c \
   HB_BUILD_OPTIM=yes \
   HB_BUILD_DYN=no \
@@ -57,6 +57,7 @@ for tool in harbour hbpp hbmk2; do
   }
 done
 export HB_HOST_BIN="$HOST_BIN_DIR"
+export HB_BUILD_CONTRIBS=hbrun
 echo "Harbour host tools: $HB_HOST_BIN"
 file "$HB_HOST_BIN/harbour" "$HB_HOST_BIN/hbpp" "$HB_HOST_BIN/hbmk2"
 
