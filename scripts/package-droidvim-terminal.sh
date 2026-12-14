@@ -35,7 +35,7 @@ grep -q "org.tukaani:xz" "$APP/term/build.gradle"
 
 # Bundle the complete Harbour prefix; keep symlinks and executable permissions.
 mkdir -p "$APP/term/src/main/assets"
-for tool in harbour hbmk2 hbrun; do
+for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
   test -x "$HARBOUR_PREFIX/bin/$tool"
 done
 tar -cJf "$APP/term/src/main/assets/harbour.tar.xz" -C "$HARBOUR_PREFIX" .
@@ -82,7 +82,10 @@ final class HarbourInstaller {
         File marker = new File(root, ".installed-v3.2.0-arm64-contrib-v2");
         if (marker.isFile()
                 && new File(root, "bin/harbour").canExecute()
+                && new File(root, "bin/hbpp").canExecute()
                 && new File(root, "bin/hbmk2").canExecute()
+                && new File(root, "bin/hbtest").canExecute()
+                && new File(root, "bin/hbi18n").canExecute()
                 && new File(root, "bin/hbrun").canExecute()) return;
         try {
             deleteTree(root);
@@ -132,7 +135,7 @@ final class HarbourInstaller {
                     }
                 }
             }
-            for (String tool : new String[] {"harbour", "hbmk2", "hbrun"}) {
+            for (String tool : new String[] {"harbour", "hbpp", "hbmk2", "hbtest", "hbi18n", "hbrun"}) {
                 File executable = new File(root, "bin/" + tool);
                 if (!executable.isFile() || !executable.canExecute()) {
                     throw new IllegalStateException("Missing executable Harbour tool: " + tool);
