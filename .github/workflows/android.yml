@@ -93,7 +93,7 @@ jobs:
           path: |
             ${{ runner.temp }}/harbour-core
             ${{ github.workspace }}/out/harbour
-          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c-o2-page16k-fulltree-v3
+          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c-o2-page16k-fulltree-v2
 
       - name: Build Harbour 3.2.0 for Android ARM64
         if: steps.harbour-cache.outputs.cache-hit != 'true'
@@ -104,6 +104,21 @@ jobs:
         run: |
           mkdir -p "$HARBOUR_PREFIX"
           bash scripts/build-harbour.sh
+
+      - name: Ensure hbrun is staged, including on cache hits
+        env:
+          HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
+          HARBOUR_SRC: ${{ runner.temp }}/harbour-core
+        run: |
+          if [ ! -x "$HARBOUR_PREFIX/bin/hbrun" ]; then
+            HBRUN_BUILD="$(find "$HARBOUR_SRC/bin/android" -type f -name hbrun -perm -111 -print -quit)"
+            test -n "$HBRUN_BUILD" || {
+              echo "Android hbrun executable missing from cached Harbour build tree" >&2
+              exit 1
+            }
+            install -D -m 0755 "$HBRUN_BUILD" "$HARBOUR_PREFIX/bin/hbrun"
+          fi
+          test -x "$HARBOUR_PREFIX/bin/hbrun"
 
       - name: Verify Harbour install tree
         env:
