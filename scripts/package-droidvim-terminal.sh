@@ -43,6 +43,8 @@ grep -q 'max-page-size=16384' "$APP_MK"
 # Native Harbour executables are APK native-library entries so PackageManager
 # extracts them directly into ApplicationInfo.nativeLibraryDir. No archive,
 # runtime decompression, or executable copies are used.
+# Start from an empty main jniLibs tree so no upstream binary can hitchhike.
+rm -rf "$APP/term/src/main/jniLibs"
 NATIVE="$APP/term/src/main/jniLibs/arm64-v8a"
 mkdir -p "$NATIVE"
 declare -A names=([harbour]=libharbour.so [hbpp]=libhbpp.so [hbmk2]=libhbmk2.so [hbtest]=libhbtest.so [hbi18n]=libhbi18n.so [hbrun]=libhbrun.so)
