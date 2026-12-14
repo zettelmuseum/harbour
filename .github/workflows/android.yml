@@ -1,0 +1,153 @@
+name: Harbour Android ARM64
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harbour-android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  HARBOUR_TAG: v3.2.0
+  HARBOUR_COMMIT: a7e5dd2b8c6b53d44c69b351f5fddf9c87854ada
+  DROIDVIM_COMMIT: b33760e123edf0472a1785b7140bda8c9c77c0b4
+  ANDROID_API: "23"
+  ANDROID_NDK_VERSION: 26.3.11579264
+  HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
+  HARBOUR_SRC: ${{ runner.temp }}/harbour-core
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout build definitions
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.2"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Android NDK
+        id: ndk-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ANDROID_HOME }}/ndk/${{ env.ANDROID_NDK_VERSION }}
+          key: android-ndk-${{ runner.os }}-${{ env.ANDROID_NDK_VERSION }}
+
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;${ANDROID_NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Cache Harbour source
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/harbour-v3.2.0.tar.gz
+          key: harbour-source-v3.2.0-a7e5dd2b8c6b53d44c69b351f5fddf9c87854ada
+
+      - name: Download pinned Harbour source
+        run: |
+          if [ ! -s "$RUNNER_TEMP/harbour-v3.2.0.tar.gz" ]; then
+            curl --fail --location --retry 4 \
+              "https://github.com/harbour/core/archive/refs/tags/$HARBOUR_TAG.tar.gz" \
+              -o "$RUNNER_TEMP/harbour-v3.2.0.tar.gz"
+          fi
+          mkdir -p "$HARBOUR_SRC"
+          tar -xzf "$RUNNER_TEMP/harbour-v3.2.0.tar.gz" -C "$HARBOUR_SRC" --strip-components=1
+          test "$(git ls-remote https://github.com/harbour/core.git "refs/tags/$HARBOUR_TAG" "refs/tags/$HARBOUR_TAG^{}" | tail -n1 | cut -f1)" = "$HARBOUR_COMMIT" || {
+            echo "Pinned Harbour tag no longer resolves to the recorded commit" >&2
+            exit 1
+          }
+
+      - name: Cache Harbour ARM64 objects and install tree
+        id: harbour-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/harbour-build
+            ${{ env.HARBOUR_PREFIX }}
+          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-static-c
+
+      - name: Build Harbour 3.2.0 for Android ARM64
+        if: steps.harbour-cache.outputs.cache-hit != 'true'
+        env:
+          HARBOUR_BUILD_DIR: ${{ runner.temp }}/harbour-build
+        run: |
+          mkdir -p "$HARBOUR_PREFIX"
+          bash scripts/build-harbour.sh
+
+      - name: Verify Harbour install tree
+        run: |
+          test -x "$HARBOUR_PREFIX/bin/hbmk2"
+          test -x "$HARBOUR_PREFIX/bin/harbour"
+          file "$HARBOUR_PREFIX"/bin/*
+          find "$HARBOUR_PREFIX" -type f -perm -111 -print0 | \
+            xargs -0 -r "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h
+
+      - name: Package DroidVim terminal and Harbour runtime
+        run: |
+          bash scripts/package-droidvim-terminal.sh "$RUNNER_TEMP/package" "$HARBOUR_PREFIX"
+
+      - name: Build arm64 terminal APK
+        working-directory: ${{ runner.temp }}/package/droidvim
+        run: |
+          gradle --no-daemon :term:assembleTerminalRelease
+          mkdir -p "$GITHUB_WORKSPACE/out/apk"
+          find term/build/outputs/apk/terminal/release -name '*.apk' -exec cp {} "$GITHUB_WORKSPACE/out/apk/Harbour-3.2.0-android-arm64.apk" \;
+          test -s "$GITHUB_WORKSPACE/out/apk/Harbour-3.2.0-android-arm64.apk"
+
+      - name: Validate APK ABI and metadata
+        run: |
+          APK=out/apk/Harbour-3.2.0-android-arm64.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee out/apk/badging.txt
+          unzip -l "$APK" | tee out/apk/apk-files.txt
+          grep -q 'lib/arm64-v8a/' out/apk/apk-files.txt
+          if grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/' out/apk/apk-files.txt; then
+            echo "Unexpected non-arm64 native ABI in APK" >&2
+            exit 1
+          fi
+          sha256sum "$APK" | tee out/apk/SHA256SUMS
+
+      - name: Build metadata
+        if: always()
+        run: |
+          mkdir -p out/metadata
+          {
+            echo "Harbour tag: $HARBOUR_TAG"
+            echo "Harbour commit: $HARBOUR_COMMIT"
+            echo "DroidVim commit: $DROIDVIM_COMMIT"
+            echo "NDK: $ANDROID_NDK_VERSION"
+            echo "Android API: $ANDROID_API"
+            echo "ABI: arm64-v8a"
+            clang --version || true
+            java -version 2>&1 || true
+            gradle --version || true
+          } > out/metadata/build-info.txt
+
+      - name: Upload APK and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbour-3.2.0-android-arm64
+          path: |
+            out/apk/
+            out/metadata/
+          if-no-files-found: warn
+          retention-days: 30
