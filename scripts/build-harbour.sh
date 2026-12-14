@@ -61,7 +61,7 @@ for tool in harbour hbpp hbmk2; do
   }
 done
 export HB_HOST_BIN="$HOST_BIN_DIR"
-export HB_BUILD_CONTRIBS=hbrun
+export HB_BUILD_CONTRIBS="hbct hbgt hbrun"
 echo "Harbour host tools: $HB_HOST_BIN"
 file "$HB_HOST_BIN/harbour" "$HB_HOST_BIN/hbpp" "$HB_HOST_BIN/hbmk2"
 
@@ -78,7 +78,7 @@ export HB_BUILD_CONTRIB_DYN=no
 export HB_BUILD_SHARED=no
 export HB_BUILD_STRIP=all
 export HB_BUILD_3RDEXT=no
-export HB_BUILD_CONTRIBS=hbrun
+export HB_BUILD_CONTRIBS="hbct hbgt hbrun"
 export HB_USER_CFLAGS="-O2 -fPIC -D__ANDROID_API__=$API"
 export HB_USER_LDFLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 export CC=clang
@@ -114,6 +114,20 @@ while IFS= read -r -d '' executable; do
   install -m 0755 "$executable" "$HARBOUR_PREFIX/bin/$(basename "$executable")"
 done < <(find "$CONTRIB_BIN_DIR" -maxdepth 1 -type f -perm -111 -print0)
 test -x "$HARBOUR_PREFIX/bin/hbrun"
+
+# CT and GT are first-class Harbour static contrib libraries. Their hbp
+# projects use -hblib; Harbour 3.2.0 names the outputs libhbct.a/libhbgt.a.
+CONTRIB_LIB_DIR="$HARBOUR_SRC/lib/android/clang"
+mkdir -p "$HARBOUR_PREFIX/lib"
+for library in libhbct.a libhbgt.a; do
+  source_library="$(find "$CONTRIB_LIB_DIR" "$HARBOUR_PREFIX/lib" -maxdepth 1 -type f -name "$library" -print -quit 2>/dev/null || true)"
+  test -n "$source_library" || {
+    echo "Missing required Harbour contrib library: $library" >&2
+    find "$HARBOUR_SRC/lib" "$HARBOUR_PREFIX/lib" -maxdepth 4 -type f -print 2>/dev/null | sort
+    exit 1
+  }
+  install -m 0644 "$source_library" "$HARBOUR_PREFIX/lib/$library"
+done
 
 # Reject an empty or obviously host-contaminated install.
 for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
