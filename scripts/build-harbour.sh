@@ -33,6 +33,7 @@ cd "$HARBOUR_SRC"
 # preserved by the Harbour source/build cache.
 echo "Building native Harbour host tools..."
 make -j"$JOBS" \
+  HB_BUILD_PARTS=compiler \
   HB_BUILD_MODE=c \
   HB_BUILD_OPTIM=yes \
   HB_BUILD_DYN=no \
@@ -57,8 +58,7 @@ for tool in harbour hbpp hbmk2; do
 done
 export HB_HOST_BIN="$HOST_BIN_DIR"
 echo "Harbour host tools: $HB_HOST_BIN"
-"$HB_HOST_BIN/harbour" -version
-"$HB_HOST_BIN/hbmk2" -version
+file "$HB_HOST_BIN/harbour" "$HB_HOST_BIN/hbpp" "$HB_HOST_BIN/hbmk2"
 
 # Android ARM64 cross-build. Harbour's Android config uses NDK Clang and
 # Bionic libraries (log/m/dl); HB_BUILD_DYN=no keeps Harbour runtime libraries
@@ -103,5 +103,5 @@ if find "$HARBOUR_PREFIX" -type f -perm -111 -print0 | xargs -0 -r file | grep -
   exit 1
 fi
 
-"$HARBOUR_PREFIX/bin/hbmk2" -version || true
+file "$HARBOUR_PREFIX/bin/hbmk2" "$HARBOUR_PREFIX/bin/harbour"
 find "$HARBOUR_PREFIX" -maxdepth 3 -type f -printf '%P\t%s bytes\n' | sort
