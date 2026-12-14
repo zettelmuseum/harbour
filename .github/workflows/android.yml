@@ -41,6 +41,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Cache Android SDK platform and build tools
         uses: actions/cache@v4
@@ -89,10 +91,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ runner.temp }}/harbour-core/obj
-            ${{ runner.temp }}/harbour-core/lib
+            ${{ runner.temp }}/harbour-core
             ${{ github.workspace }}/out/harbour
-          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c
+          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c-o2-page16k-fulltree-v2
 
       - name: Build Harbour 3.2.0 for Android ARM64
         if: steps.harbour-cache.outputs.cache-hit != 'true'
