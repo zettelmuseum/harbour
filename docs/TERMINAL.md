@@ -43,9 +43,11 @@ command -v hbtest
 command -v hbi18n
 command -v hbrun
 hbmk2 -version
+harbour -version
+hbpp -? 2>/dev/null || true
 ```
 
-Then compile and execute:
+Then run a Harbour source file directly through `hbrun` (no separate C compiler is required):
 
 ```sh
 cat > hello.prg <<'EOF'
@@ -53,8 +55,7 @@ PROCEDURE Main()
    ? "Hello from Harbour on Android ARM64"
 RETURN
 EOF
-hbmk2 hello.prg
-./hello
+hbrun hello.prg
 ```
 
-Also run an interactive full-screen Harbour GT text program. Verify arrow keys, Enter, Ctrl-C, resize/orientation, colors and cursor positioning. A successful one-line shell command is not proof that the full console text interface works.
+`hbmk2` is included and callable; native executable linking through it requires a C toolchain, which is not bundled into this lightweight APK. `hbrun` runs Harbour source and precompiled scripts directly. Also run an interactive full-screen Harbour GT text program. Verify arrow keys, Enter, Ctrl-C, resize/orientation, colors and cursor positioning. A successful one-line shell command is not proof that the full console text interface works.
