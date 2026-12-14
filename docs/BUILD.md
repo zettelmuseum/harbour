@@ -58,7 +58,23 @@ Cached inputs/products:
 3. Harbour v3.2.0 source archive.
 4. Harbour object/library/install outputs, keyed by ABI, API, NDK, source commit and build mode.
 5. Pinned DroidVim checkout.
-6. Gradle dependency and project build caches.
+6. Gradle dependency, configuration-cache and terminal module build outputs.
+
+The Android workflow deliberately does not rebuild Harbour when the cached
+Harbour install tree is present. The terminal build cache is saved immediately
+after Gradle finishes, before APK validation, so a validation failure cannot
+discard a successful and expensive terminal build. The cache includes the
+Gradle configuration cache and the `.gradle` state of the pinned terminal
+checkout. Documentation-only pushes do not start an Android APK build.
+
+The terminal build pins Android Build Tools 34.0.0 explicitly. This avoids
+AGP's older default Build Tools download on a fresh runner. Gradle uses its
+configuration cache, local build cache and parallel task execution.
+
+Only ELF files from Harbour's bin directory are staged as APK native-library
+entries. Non-ELF Harbour modules/data are packaged under
+`assets/harbour/lib` and copied to the app-private Harbour library directory;
+they must never be treated as Android shared libraries or passed to readelf.
 
 Compiled cache keys must change whenever the source commit, NDK, API, ABI, or native compiler flags change.
 
