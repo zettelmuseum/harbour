@@ -173,7 +173,8 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee out/apk/badging.txt
           unzip -l "$APK" | tee out/apk/apk-files.txt
           grep -q 'lib/arm64-v8a/' out/apk/apk-files.txt
-          unzip -p "$APK" assets/harbour.tar.xz | tar -tJf - | grep -Eq '(^|/)bin/hbrun
+          unzip -p "$APK" assets/harbour.tar.xz | tar -tJf - | grep -Eq '(^|/)bin/hbrun$'
+          if grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/' out/apk/apk-files.txt; then
             echo "Unexpected non-arm64 native ABI in APK" >&2
             exit 1
           fi
