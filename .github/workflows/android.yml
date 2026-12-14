@@ -19,8 +19,6 @@ env:
   DROIDVIM_COMMIT: b33760e123edf0472a1785b7140bda8c9c77c0b4
   ANDROID_API: "23"
   ANDROID_NDK_VERSION: 26.3.11579264
-  HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
-  HARBOUR_SRC: ${{ runner.temp }}/harbour-core
 
 jobs:
   build:
@@ -71,6 +69,8 @@ jobs:
           key: harbour-source-v3.2.0-a7e5dd2b8c6b53d44c69b351f5fddf9c87854ada
 
       - name: Download pinned Harbour source
+        env:
+          HARBOUR_SRC: ${{ runner.temp }}/harbour-core
         run: |
           if [ ! -s "$RUNNER_TEMP/harbour-v3.2.0.tar.gz" ]; then
             curl --fail --location --retry 4 \
@@ -91,18 +91,22 @@ jobs:
           path: |
             ${{ runner.temp }}/harbour-core/obj
             ${{ runner.temp }}/harbour-core/lib
-            ${{ env.HARBOUR_PREFIX }}
+            ${{ github.workspace }}/out/harbour
           key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c
 
       - name: Build Harbour 3.2.0 for Android ARM64
         if: steps.harbour-cache.outputs.cache-hit != 'true'
         env:
+          HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
+          HARBOUR_SRC: ${{ runner.temp }}/harbour-core
           HARBOUR_BUILD_DIR: ${{ runner.temp }}/harbour-core
         run: |
           mkdir -p "$HARBOUR_PREFIX"
           bash scripts/build-harbour.sh
 
       - name: Verify Harbour install tree
+        env:
+          HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
         run: |
           test -x "$HARBOUR_PREFIX/bin/hbmk2"
           test -x "$HARBOUR_PREFIX/bin/harbour"
@@ -138,6 +142,8 @@ jobs:
           key: droidvim-terminal-b33760e123edf0472a1785b7140bda8c9c77c0b4
 
       - name: Package DroidVim terminal and Harbour runtime
+        env:
+          HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
         run: |
           bash scripts/package-droidvim-terminal.sh "$RUNNER_TEMP/package" "$HARBOUR_PREFIX"
 
