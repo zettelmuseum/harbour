@@ -105,7 +105,7 @@ jobs:
           mkdir -p "$HARBOUR_PREFIX"
           bash scripts/build-harbour.sh
 
-      - name: Ensure hbrun is staged, including on cache hits
+      - name: Stage all contrib executables, including on cache hits
         env:
           HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
           HARBOUR_SRC: ${{ runner.temp }}/harbour-core
