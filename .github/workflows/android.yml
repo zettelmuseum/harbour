@@ -191,6 +191,9 @@ jobs:
         run: |
           bash scripts/package-droidvim-terminal.sh "$RUNNER_TEMP/package" "$HARBOUR_PREFIX"
 
+      - name: Remove unrelated DroidVim native payloads
+        run: bash scripts/prune-terminal-payloads.sh "$RUNNER_TEMP/package/droidvim"
+
       - name: Save patched DroidVim terminal source cache
         uses: actions/cache/save@v4
         with:
