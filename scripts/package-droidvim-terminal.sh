@@ -39,6 +39,15 @@ perl -0pi -e "s/APP_PLATFORM := android-16/APP_PLATFORM := android-23/; s/APP_AB
 grep -q 'APP_PLATFORM := android-23' "$APP_MK"
 grep -q 'APP_ABI := arm64-v8a' "$APP_MK"
 grep -q 'max-page-size=16384' "$APP_MK"
+grep -q 'common-page-size=16384' "$APP_MK"
+
+# The separate libtermexec module builds a second JNI ELF; align it too.
+EXEC_MK="$APP/libtermexec/src/main/jni/Application.mk"
+perl -0pi -e "s/APP_PLATFORM := android-16/APP_PLATFORM := android-23/; s/APP_ABI := .*/APP_ABI := arm64-v8a/; s/APP_LDFLAGS \\+= -Wl,--gc-sections/APP_LDFLAGS += -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384/" "$EXEC_MK"
+grep -q 'APP_PLATFORM := android-23' "$EXEC_MK"
+grep -q 'APP_ABI := arm64-v8a' "$EXEC_MK"
+grep -q 'max-page-size=16384' "$EXEC_MK"
+grep -q 'common-page-size=16384' "$EXEC_MK"
 
 # Native Harbour executables are APK native-library entries so PackageManager
 # extracts them directly into ApplicationInfo.nativeLibraryDir. No archive,
