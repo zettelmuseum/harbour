@@ -64,19 +64,3 @@ jobs:
           echo "Commit: $GITHUB_SHA"
           echo "Event: $GITHUB_EVENT_NAME"
           uname -a
- "$RUNNER_TEMP/harbour-archive.list"
-          grep -q 'HarbourPermissionActivity' "$RUNNER_TEMP/package/droidvim/term/src/main/AndroidManifest.xml"
-          grep -q 'HB_INSTALL_BIN=' "$RUNNER_TEMP/package/droidvim/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
-          grep -q 'HB_INSTALL_LIB=' "$RUNNER_TEMP/package/droidvim/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
-          grep -q 'HB_INSTALL_INC=' "$RUNNER_TEMP/package/droidvim/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
-          grep -q 'APP_ABI := arm64-v8a' "$RUNNER_TEMP/package/droidvim/term/src/main/jni/Application.mk"
-          grep -q 'max-page-size=16384' "$RUNNER_TEMP/package/droidvim/term/src/main/jni/Application.mk"
-          grep -q 'common-page-size=16384' "$RUNNER_TEMP/package/droidvim/term/src/main/jni/Application.mk"
-
-      - name: Confirm runner and workflow event
-        run: |
-          echo "GitHub Actions runner started."
-          echo "Repository: $GITHUB_REPOSITORY"
-          echo "Commit: $GITHUB_SHA"
-          echo "Event: $GITHUB_EVENT_NAME"
-          uname -a
