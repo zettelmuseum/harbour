@@ -52,7 +52,7 @@ Never reuse native object files across a different NDK, API, ABI, Harbour commit
 ## Diagnostics and outputs
 
 The workflow uploads the APK plus metadata, APK listing, badging and SHA-256. A successful build must additionally verify:
-- `hbmk2`, `harbour` and `hbrun` exist and are executable; all executable contrib tools (including `hbrun`) are staged into the runtime prefix because Harbour's contrib orchestrator writes them to `bin/android/clang` in the source build tree.
+- `harbour`, `hbpp`, `hbmk2`, `hbtest`, `hbi18n` and `hbrun` exist and are executable; `hbrun` is staged from the contrib build tree into the runtime prefix.
 - Every ELF executable is AArch64 and has 16 KiB-compatible LOAD alignment.
 - The APK contains only `arm64-v8a` native libraries.
 - Package id is `de.harbour.android`, min SDK 23 and target SDK 34.
