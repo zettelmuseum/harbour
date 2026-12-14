@@ -2,21 +2,24 @@
 set -euo pipefail
 APP="${1:?usage: prune-terminal-payloads.sh <droidvim-root>}"
 GRADLE="$APP/term/build.gradle"
-# These source-set entries inject unrelated Bash, BusyBox, Proot, zip/unzip
-# and command-tool payloads into the terminal flavor.
-perl -0pi -e 's/^\s*jniLibs\.srcDirs \+= .*\n//mg' "$GRADLE"
-rm -rf \
-  "$APP/term/src/main/jniLibs" \
-  "$APP/term/src/term-bash/jniLibs" \
-  "$APP/term/src/cmd-tools/jniLibs" \
-  "$APP/term/src/zip/jniLibs" \
-  "$APP/term/src/unzip/jniLibs" \
-  "$APP/term/src/proot/jniLibs" \
-  "$APP/term/src/terminal/jniLibs"
-if grep -q 'jniLibs.srcDirs' "$GRADLE"; then
-  echo 'DroidVim native payload source remains enabled' >&2
+# The package script has already placed the six Harbour executables in main/jniLibs.
+# Remove all upstream optional command payloads, retaining only those six files.
+for dir in term-bash cmd-tools zip unzip proot terminal; do
+  rm -rf "$APP/term/src/$dir/jniLibs"
+done
+# Remove stale native payloads from other modules; their JNI libraries are built
+# from source by the NDK and do not live in jniLibs.
+find "$APP/libtermexec" -type d -name jniLibs -prune -exec rm -rf {} +
+find "$APP/emulatorview" -type d -name jniLibs -prune -exec rm -rf {} +
+NATIVE="$APP/term/src/main/jniLibs/arm64-v8a"
+test -d "$NATIVE"
+for lib in libharbour.so libhbpp.so libhbmk2.so libhbtest.so libhbi18n.so libhbrun.so; do
+  test -s "$NATIVE/$lib"
+done
+count="$(find "$NATIVE" -maxdepth 1 -type f -name '*.so' | wc -l)"
+test "$count" -eq 6
+if grep -Eq 'jniLibs.srcDirs' "$GRADLE"; then
+  echo 'DroidVim optional native source sets remain enabled' >&2
   exit 1
 fi
-# The terminal PTY library is built from term/src/main/jni by externalNativeBuild.
-test -f "$APP/term/src/main/jni/Android.mk"
-echo 'Pruned DroidVim native payloads; retained PTY native build.'
+echo 'Removed unrelated DroidVim native payloads; retained six Harbour ELF executables.'
