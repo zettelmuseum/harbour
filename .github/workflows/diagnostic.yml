@@ -12,6 +12,17 @@ jobs:
   diagnostic:
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout workflow files
+        uses: actions/checkout@v4
+
+      - name: Validate Android workflow syntax
+        run: |
+          curl --fail --location --retry 3 \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz \
+            -o "$RUNNER_TEMP/actionlint.tar.gz"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color .github/workflows/android.yml .github/workflows/diagnostic.yml .github/workflows/android-minimal.yml
+
       - name: Confirm runner and workflow event
         run: |
           echo "GitHub Actions runner started."
