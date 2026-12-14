@@ -79,7 +79,7 @@ final class HarbourInstaller {
 
     static void install(Context context) {
         File root = new File(context.getFilesDir(), "harbour");
-        File marker = new File(root, ".installed-v3.2.0-arm64");
+        File marker = new File(root, ".installed-v3.2.0-arm64-contrib-v2");
         if (marker.isFile()
                 && new File(root, "bin/harbour").canExecute()
                 && new File(root, "bin/hbmk2").canExecute()
