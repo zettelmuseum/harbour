@@ -23,6 +23,13 @@ grep -q "'minSdk'[[:space:]]*:[[:space:]]*23" "$APP/build.gradle"
 grep -q "'NDK'[[:space:]]*:[[:space:]]*'26.3.11579264'" "$APP/build.gradle"
 grep -q 'abiX86 = false' "$APP/build.gradle"
 
+# The old android-sdk-manager plugin is obsolete; CI installs SDK/NDK directly.
+perl -0pi -e 's/subprojects \{\n    def androidHome.*?\n\}\n//s' "$APP/build.gradle"
+if grep -q 'android-sdk-manager' "$APP/build.gradle"; then
+  echo "Obsolete android-sdk-manager plugin remains in root build.gradle" >&2
+  exit 1
+fi
+
 # Java 17 removed the obsolete PermGen JVM option from the upstream project.
 perl -0pi -e 's/\s+-XX:MaxPermSize=\S+//g' "$APP/gradle.properties"
 if grep -q 'MaxPermSize' "$APP/gradle.properties"; then
