@@ -118,7 +118,7 @@ final class HarbourLauncher {
                         (nativeName.startsWith("libhb") && nativeName.endsWith(".so")))) continue;
                 String command = nativeName.substring(3, nativeName.length() - 3);
                 File wrapper = new File(bin, command);
-                String body = "#!/system/bin/sh\\nexec \\"$APPLIB/" + nativeName + "\\" \\"$@\\"\\n";
+                String body = "#!/system/bin/sh\nexec \"$APPLIB/" + nativeName + "\" \"$@\"\n";
                 try (FileOutputStream out = new FileOutputStream(wrapper)) {
                     out.write(body.getBytes(StandardCharsets.UTF_8));
                 }
