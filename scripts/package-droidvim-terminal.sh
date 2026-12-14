@@ -50,6 +50,13 @@ for tool in "${!names[@]}"; do
   test -x "$HARBOUR_PREFIX/bin/$tool"
   install -m 0755 "$HARBOUR_PREFIX/bin/$tool" "$NATIVE/${names[$tool]}"
 done
+# Keep CT/GT static archives as ordinary APK assets (not ELF loader entries).
+ASSETS="$APP/term/src/main/assets/harbour"
+mkdir -p "$ASSETS"
+for library in libhbct.a libhbgt.a; do
+  test -s "$HARBOUR_PREFIX/lib/$library"
+  install -m 0644 "$HARBOUR_PREFIX/lib/$library" "$ASSETS/$library"
+done
 # Assert that these are actual AArch64 ELF executables, not shared-library stubs.
 READELF="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/26.3.11579264}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 for native in "$NATIVE"/*.so; do
@@ -66,7 +73,7 @@ perl -0pi -e 's#mLD_LIBRARY_PATH = mAPPFILES \+ "/usr/lib";#mLD_LIBRARY_PATH = m
 grep -q 'HarbourLauncher.install(context);' "$SERVICE"
 grep -q 'mLD_LIBRARY_PATH = mAPPLIB;' "$SERVICE"
 
-perl -0pi -e 's/envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);/envList.add("PATH=" + TermService.getPATH());\n        envList.add("APPLIB=" + TermService.getAPPLIB());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPLIB());\n        envList.add("HB_INSTALL_BIN=" + TermService.getAPPFILES() + "\/bin");\n        envList.add("HB_INSTALL_LIB=" + TermService.getAPPLIB());/' "$SHELL"
+perl -0pi -e 's/envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);/envList.add("PATH=" + TermService.getPATH());\n        envList.add("APPLIB=" + TermService.getAPPLIB());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "/harbour");\n        envList.add("HB_INSTALL_BIN=" + TermService.getAPPFILES() + "\/bin");\n        envList.add("HB_INSTALL_LIB=" + TermService.getAPPFILES() + "/harbour/lib");/' "$SHELL"
 grep -q 'HB_INSTALL_PREFIX=' "$SHELL"
 grep -q 'HB_INSTALL_BIN=' "$SHELL"
 grep -q 'HB_INSTALL_LIB=' "$SHELL"
@@ -77,6 +84,7 @@ package jackpal.androidterm;
 import android.content.Context;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 final class HarbourLauncher {
@@ -84,6 +92,21 @@ final class HarbourLauncher {
     static void install(Context context) {
         File bin = new File(context.getFilesDir(), "bin");
         if (!bin.exists() && !bin.mkdirs()) throw new IllegalStateException("Cannot create " + bin);
+        File lib = new File(context.getFilesDir(), "harbour/lib");
+        if (!lib.exists() && !lib.mkdirs()) throw new IllegalStateException("Cannot create " + lib);
+        for (String archive : new String[] {"libhbct.a", "libhbgt.a"}) {
+            File target = new File(lib, archive);
+            if (!target.isFile()) {
+                try (InputStream in = context.getAssets().open("harbour/" + archive);
+                     FileOutputStream out = new FileOutputStream(target)) {
+                    byte[] buffer = new byte[16384];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                } catch (Exception e) {
+                    throw new IllegalStateException("Cannot install Harbour contrib library " + archive, e);
+                }
+            }
+        }
         String[][] tools = {
             {"harbour", "libharbour.so"}, {"hbpp", "libhbpp.so"},
             {"hbmk2", "libhbmk2.so"}, {"hbtest", "libhbtest.so"},
