@@ -241,7 +241,7 @@ JAVA
 # Move the launcher entry to the permission gate; keep the terminal itself
 # available as the normal terminal Activity once the gate launches it.
 perl -0pi -e 's#<category android:name="android.intent.category.LAUNCHER"\s*/>##' "$MANIFEST"
-perl -0pi -e 's#(<application\b[^>]*>)#$1\n        <activity android:name=".HarbourPermissionActivity" android:exported="true" android:theme="@style/App_Theme_Light">\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>\n        </activity>#s' "$MANIFEST"
+perl -0pi -e 's#(<application\b[^>]*>)#$1\n        <activity android:name=".HarbourPermissionActivity" android:exported="true" >\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>\n        </activity>#s' "$MANIFEST"
 grep -q 'android:name=".HarbourPermissionActivity"' "$MANIFEST"
 grep -q 'android:name="android.permission.MANAGE_EXTERNAL_STORAGE"' "$MANIFEST"
 grep -q 'android:name="android.intent.category.LAUNCHER"' "$MANIFEST"
