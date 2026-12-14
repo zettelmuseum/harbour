@@ -107,8 +107,29 @@ jobs:
           test -x "$HARBOUR_PREFIX/bin/hbmk2"
           test -x "$HARBOUR_PREFIX/bin/harbour"
           file "$HARBOUR_PREFIX"/bin/*
-          find "$HARBOUR_PREFIX" -type f -perm -111 -print0 | \
-            xargs -0 -r "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          while IFS= read -r -d '' executable; do
+            if ! file -b "$executable" | grep -q 'ELF'; then
+              continue
+            fi
+            header="$("$READELF" -h "$executable")"
+            echo "$header"
+            grep -q 'Machine:.*AArch64' <<< "$header" || {
+              echo "Non-AArch64 Harbour executable: $executable" >&2
+              exit 1
+            }
+            program_headers="$("$READELF" -lW "$executable")"
+            mapfile -t alignments < <(awk '$1 == "LOAD" { print $NF }' <<< "$program_headers")
+            test "${#alignments[@]}" -gt 0
+            for alignment in "${alignments[@]}"; do
+              hex="${alignment#0x}"
+              value=$((16#$hex))
+              if [ "$value" -lt 16384 ]; then
+                echo "LOAD alignment below 16 KiB in $executable: $alignment" >&2
+                exit 1
+              fi
+            done
+          done < <(find "$HARBOUR_PREFIX" -type f -perm -111 -print0)
 
       - name: Cache pinned DroidVim terminal checkout
         uses: actions/cache@v4
