@@ -33,7 +33,6 @@ cd "$HARBOUR_SRC"
 # preserved by the Harbour source/build cache.
 echo "Building native Harbour host tools..."
 make -j"$JOBS" \
-  HB_BUILD_PARTS=compiler \
   HB_BUILD_MODE=c \
   HB_BUILD_OPTIM=yes \
   HB_BUILD_DYN=no \
