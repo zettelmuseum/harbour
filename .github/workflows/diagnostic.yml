@@ -57,6 +57,7 @@ jobs:
           grep -q 'max-page-size=16384' "$RUNNER_TEMP/package/droidvim/term/src/main/jni/Application.mk"
           grep -q 'common-page-size=16384' "$RUNNER_TEMP/package/droidvim/term/src/main/jni/Application.mk"
           ! grep -q 'MaxPermSize' "$RUNNER_TEMP/package/droidvim/gradle.properties"
+          ! grep -q 'android-sdk-manager' "$RUNNER_TEMP/package/droidvim/build.gradle"
 
       - name: Confirm runner and workflow event
         run: |
