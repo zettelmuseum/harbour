@@ -2,7 +2,7 @@
 
 ## Terminal implementation
 
-The app reuses the DroidVim terminal module at pinned commit `b33760e123edf0472a1785b7140bda8c9c77c0b4`, retaining its PTY, native `:libtermexec`, EmulatorView renderer, terminal input, keyboard, colors, cursor and session support. Only the `terminal` product flavor is built; Vim UI/runtime are not part of this Harbour app.
+The app reuses the DroidVim terminal module at pinned commit `b33760e123edf0472a1785b7140bda8c9c77c0b4`, retaining its PTY, native `:libtermexec`, EmulatorView renderer, terminal input, keyboard, colors, cursor and session support. Only the `terminal` product flavor is built; Vim UI/runtime are not part of this Harbour app. The inherited first-run Vim/runtime bootstrap is bypassed for the Harbour terminal flavor: it otherwise expects bundled Bash/BusyBox payloads and can stall the permission handoff. The terminal starts its shell directly and proceeds to the all-files permission check.
 
 The packaging script is `scripts/package-droidvim-terminal.sh`; `scripts/prune-terminal-payloads.sh` removes DroidVim's unrelated Bash, BusyBox, Proot, ZIP/UnZIP and command-tool native payloads. Both the app and PTY dependency are constrained to `arm64-v8a`.
 
