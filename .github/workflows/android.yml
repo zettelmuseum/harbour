@@ -102,6 +102,12 @@ jobs:
           find "$HARBOUR_PREFIX" -type f -perm -111 -print0 | \
             xargs -0 -r "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h
 
+      - name: Cache pinned DroidVim terminal checkout
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/package/droidvim
+          key: droidvim-terminal-b33760e123edf0472a1785b7140bda8c9c77c0b4
+
       - name: Package DroidVim terminal and Harbour runtime
         run: |
           bash scripts/package-droidvim-terminal.sh "$RUNNER_TEMP/package" "$HARBOUR_PREFIX"
