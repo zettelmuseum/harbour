@@ -17,8 +17,9 @@ Executables must run from app-private internal storage. Do not execute Harbour b
 The terminal environment prepends `$APPFILES/harbour/bin` to `PATH` and exports:
 
 - `HB_INSTALL_PREFIX=$APPFILES/harbour`
-- `HB_LIB_INSTALL=$APPFILES/harbour/lib`
-- `HB_INC_INSTALL=$APPFILES/harbour/include`
+- `HB_INSTALL_BIN=$APPFILES/harbour/bin`
+- `HB_INSTALL_LIB=$APPFILES/harbour/lib`
+- `HB_INSTALL_INC=$APPFILES/harbour/include`
 
 Harbour share/runtime data, if installed by upstream, remains under `$APPFILES/harbour/share`. The full prefix is preserved rather than selectively copying binaries, so symlinks, libraries, headers and data files remain available.
 
@@ -37,6 +38,7 @@ printf 'terminal-ok\\n'
 echo "$PATH"
 command -v harbour
 command -v hbmk2
+command -v hbrun
 hbmk2 -version
 ```
 
