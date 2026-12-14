@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: harbour-android-${{ github.ref }}
+  group: harbour-android-focused-${{ github.ref }}
   cancel-in-progress: false
 
 env:
