@@ -188,7 +188,7 @@ jobs:
           grep -q 'lib/arm64-v8a/' out/apk/apk-files.txt
           unzip -p "$APK" assets/harbour.tar.xz > "$RUNNER_TEMP/harbour-runtime.tar.xz"
           tar -tJf "$RUNNER_TEMP/harbour-runtime.tar.xz" > out/apk/harbour-archive-files.txt
-          grep -Eq '(^|/)bin/hbrun
+          grep -Fq '/bin/hbrun' out/apk/harbour-archive-files.txt
           if grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/' out/apk/apk-files.txt; then
             echo "Unexpected non-arm64 native ABI in APK" >&2
             exit 1
@@ -282,3 +282,4 @@ jobs:
             out/metadata/
           if-no-files-found: warn
           retention-days: 30
+
