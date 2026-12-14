@@ -48,7 +48,7 @@ jobs:
           bash scripts/package-droidvim-terminal.sh "$RUNNER_TEMP/package" "$PREFIX"
           APK_ASSETS="$RUNNER_TEMP/package/droidvim/term/src/main/assets"
           tar -tJf "$APK_ASSETS/harbour.tar.xz" > "$RUNNER_TEMP/harbour-archive.list"
-          grep -Eq '(^|/)bin/hbrun
+          grep -Fq '/bin/hbrun' "$RUNNER_TEMP/harbour-archive.list"
           grep -q 'HarbourPermissionActivity' "$RUNNER_TEMP/package/droidvim/term/src/main/AndroidManifest.xml"
           grep -q 'HB_INSTALL_BIN=' "$RUNNER_TEMP/package/droidvim/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
           grep -q 'HB_INSTALL_LIB=' "$RUNNER_TEMP/package/droidvim/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
@@ -80,3 +80,4 @@ jobs:
           echo "Commit: $GITHUB_SHA"
           echo "Event: $GITHUB_EVENT_NAME"
           uname -a
+
