@@ -30,6 +30,15 @@ perl -0pi -e "s/if \(abiArm\) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters '
 grep -q 'applicationId "de.harbour.android"' "$APP/term/build.gradle"
 grep -q "abiFilters 'arm64-v8a'" "$APP/term/build.gradle"
 grep -q "include 'arm64-v8a'" "$APP/term/build.gradle"
+
+# Align the terminal's own JNI shared library for 16 KiB Android pages too.
+APP_MK="$APP/term/src/main/jni/Application.mk"
+perl -0pi -e "s/APP_PLATFORM := android-16/APP_PLATFORM := android-23/; s/APP_ABI := .*/APP_ABI := arm64-v8a/; s/APP_LDFLAGS \+= -Wl,--gc-sections/APP_LDFLAGS += -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384/" "$APP_MK"
+grep -q 'APP_PLATFORM := android-23' "$APP_MK"
+grep -q 'APP_ABI := arm64-v8a' "$APP_MK"
+grep -q 'max-page-size=16384' "$APP_MK"
+grep -q 'common-page-size=16384' "$APP_MK"
+
 grep -q "org.apache.commons:commons-compress" "$APP/term/build.gradle"
 grep -q "org.tukaani:xz" "$APP/term/build.gradle"
 
