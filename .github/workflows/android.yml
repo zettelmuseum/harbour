@@ -244,8 +244,8 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee out/apk/badging.txt
           unzip -l "$APK" | tee out/apk/apk-files.txt
           grep -q 'lib/arm64-v8a/libharbour.so' out/apk/apk-files.txt
-          grep -q 'assets/harbour/libhbct.a' out/apk/apk-files.txt
-          grep -q 'assets/harbour/libhbgt.a' out/apk/apk-files.txt
+          grep -q 'assets/harbour/lib/libhbct.a' out/apk/apk-files.txt
+          grep -q 'assets/harbour/lib/libhbgt.a' out/apk/apk-files.txt
           if grep -q 'harbour.tar.xz' out/apk/apk-files.txt; then
             echo "Legacy Harbour archive must not be packaged" >&2
             exit 1
@@ -262,6 +262,10 @@ jobs:
           READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           for native_so in out/apk/native/lib/arm64-v8a/*.so; do
             test -f "$native_so"
+            if ! file -b "$native_so" | grep -q '^ELF'; then
+              echo "Non-ELF Harbour module was incorrectly packaged as a native library: $native_so" >&2
+              exit 1
+            fi
             header="$("$READELF" -h "$native_so")"
             grep -q 'Machine:.*AArch64' <<< "$header"
             grep -q 'Type:.*DYN' <<< "$header"
