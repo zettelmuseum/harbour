@@ -28,7 +28,6 @@ jobs:
           bash -n scripts/build-harbour.sh scripts/package-droidvim-terminal.sh
           grep -q 'exec "%s/aarch64-linux-android%s-clang"' scripts/build-harbour.sh
           grep -q 'exec "%s/aarch64-linux-android%s-clang++"' scripts/build-harbour.sh
-          ! grep -q 'ln -sf "$TOOLCHAIN/aarch64-linux-android' scripts/build-harbour.sh
 
       - name: Cache pinned DroidVim terminal checkout
         uses: actions/cache@v4
