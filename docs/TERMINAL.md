@@ -4,7 +4,7 @@
 
 The app reuses the DroidVim terminal module at pinned commit `b33760e123edf0472a1785b7140bda8c9c77c0b4`, retaining its PTY, native `:libtermexec`, EmulatorView renderer, terminal input, keyboard, colors, cursor and session support. Only the `terminal` product flavor is built; Vim UI/runtime are not part of this Harbour app.
 
-The packaging script is `scripts/package-droidvim-terminal.sh`. It patches and validates the expected upstream source patterns; if DroidVim changes, the script should fail rather than silently produce a partially integrated app.
+The packaging script is `scripts/package-droidvim-terminal.sh`; `scripts/prune-terminal-payloads.sh` removes DroidVim's unrelated native payloads before Gradle packaging. This removes Bash, BusyBox, Proot, ZIP/UnZIP, command utilities and extra app helpers from `lib/`. The terminal PTY JNI library is built separately from `term/src/main/jni`.
 
 ## Harbour runtime
 
