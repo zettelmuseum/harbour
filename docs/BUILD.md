@@ -29,7 +29,7 @@ HB_BUILD_STRIP=all
 HB_INSTALL_PREFIX="$HARBOUR_PREFIX"
 ```
 
-The Harbour top-level Makefile includes the core utilities and contrib utility tree for a normal full build. Do not claim that optional third-party extensions are built: `HB_BUILD_3RDEXT=no` deliberately excludes those. `HB_BUILD_CONTRIBS` is not a recognized global switch in the pinned v3.2.0 `config/global.mk`; it must not be used as evidence that contrib utilities are excluded.
+The Harbour top-level Makefile includes the core utilities and contrib utility tree for a normal full build. Do not claim that optional third-party extensions are built: `HB_BUILD_3RDEXT=no` deliberately excludes those. The global Makefile does not define `HB_BUILD_CONTRIBS`, but `contrib/make.hb` reads it as a project filter. It is intentionally left unset here so the full contrib project list is built.
 
 The produced Harbour archives and command binaries are statically built where supported by Harbour's make configuration. Android Bionic and platform libraries remain runtime dependencies. “Static” does not mean a freestanding ELF with no Android system-library dependency.
 
