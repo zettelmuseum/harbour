@@ -23,6 +23,13 @@ grep -q "'minSdk'[[:space:]]*:[[:space:]]*23" "$APP/build.gradle"
 grep -q "'NDK'[[:space:]]*:[[:space:]]*'26.3.11579264'" "$APP/build.gradle"
 grep -q 'abiX86 = false' "$APP/build.gradle"
 
+# Java 17 removed the obsolete PermGen JVM option from the upstream project.
+perl -0pi -e 's/\\s+-XX:MaxPermSize=\\S+//g' "$APP/gradle.properties"
+if grep -q 'MaxPermSize' "$APP/gradle.properties"; then
+  echo "Obsolete MaxPermSize option remains in gradle.properties" >&2
+  exit 1
+fi
+
 # Give the terminal flavor its own package id. The droidvim flavor retains its
 # explicit upstream applicationId override.
 perl -0pi -e 's/defaultConfig \{/defaultConfig {\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
