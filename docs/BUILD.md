@@ -10,11 +10,16 @@
 
 ## Harbour build
 
-The upstream v3.2.0 tree explicitly provides `config/android/clang.mk` and `config/android/libs.mk`. The Android configuration reuses Linux Clang rules and removes Linux-only system libraries while adding Android `log`. The build is therefore NDK Clang + Bionic, not a Linux/musl cross-build.
+The upstream v3.2.0 tree provides `config/android/clang.mk` and `config/android/libs.mk`. The Android configuration uses NDK Clang and Android Bionic. Harbour runtime libraries and command-line tools are built without Harbour shared-library dependencies where supported; Android system libraries remain platform dependencies. This is not a freestanding Linux/musl build.
 
 Canonical script: `scripts/build-harbour.sh`.
 
-Before cross-compiling, the script builds the native host `harbour`, `hbpp` and `hbmk2` tools with `HB_BUILD_PARTS=compiler`; this avoids compiling the entire contrib tree for the host. The Android pass builds the complete core utility set and selects the only executable contrib program in the pinned project list, `hbrun`, plus its static dependencies. NDK target-driver wrappers are invoked by absolute path so their sibling-compiler lookup cannot recurse through the PATH shim. Parallel compilation is capped at three jobs by default (`HARBOUR_JOBS` can lower the cap for constrained runners).
+The build first creates native host `harbour`, `hbpp` and `hbmk2` tools, then cross-builds the Android ARM64 core. The contrib selector is a space-separated project filter, verified against upstream `contrib/make.hb`. The Android build selects `hbct hbgt hbrun`:
+- `hbct` produces the CT static library `libhbct.a`.
+- `hbgt` produces the GT static library `libhbgt.a`.
+- `hbrun` supplies the standalone PRG runner.
+
+The two static archives are staged under `out/harbour/lib`; the Harbour executable tools are staged under `out/harbour/bin`. The NDK target-driver wrappers are invoked by absolute path so their sibling-compiler lookup cannot recurse through the PATH shim. Parallel compilation is capped at three jobs by default.
 
 Effective Android build configuration:
 
@@ -27,16 +32,21 @@ HB_BUILD_OPTIM=yes
 HB_BUILD_DYN=no
 HB_BUILD_SHARED=no
 HB_BUILD_3RDEXT=no
-HB_BUILD_CONTRIBS=hbrun
+HB_BUILD_CONTRIBS="hbct hbgt hbrun"
 HB_BUILD_STRIP=all
 HB_INSTALL_PREFIX="$HARBOUR_PREFIX"
 ```
 
-The Harbour top-level Makefile builds the complete core utility set. The contrib tree contains one additional executable program in the pinned project list, `hbrun`; `HB_BUILD_CONTRIBS=hbrun` selects that program and lets the upstream dependency resolver build its required contrib libraries without compiling every unrelated contrib library. `HB_BUILD_3RDEXT=no` excludes optional third-party extensions.
+The Harbour linker and DroidVim terminal JNI linker receive 16 KiB maximum/common page-size flags. CI inspects the ELF type, architecture and LOAD alignment of each Harbour executable and every APK native entry.
 
-The produced Harbour archives and command binaries are statically built where supported by Harbour's make configuration. Android Bionic and platform libraries remain runtime dependencies. “Static” does not mean a freestanding ELF with no Android system-library dependency.
+## APK runtime layout
 
-The Harbour linker and DroidVim terminal JNI linker receive 16 KiB maximum/common page-size flags. The workflow inspects each Harbour executable and each APK native shared library's ELF LOAD segment alignment, not merely trust the compiler exit status.
+Harbour command executables are copied as ELF files into `term/src/main/jniLibs/arm64-v8a/` using Android's native-library filename convention:
+- `libharbour.so`, `libhbpp.so`, `libhbmk2.so`, `libhbtest.so`, `libhbi18n.so`, `libhbrun.so`.
+
+These files are executable PIE binaries, not shared libraries. With `extractNativeLibs=true`, Package Manager extracts them directly into `ApplicationInfo.nativeLibraryDir`. Tiny shell launchers in app-private `files/bin` dispatch to those exact files; no Harbour executable is copied or unpacked at runtime.
+
+The CT/GT static archives are ordinary APK assets, not ELF entries. The app copies them to `files/harbour/lib` for later compiler/library use. There is no `harbour.tar.xz`, XZ decompression, or whole-prefix installer.
 
 ## Build and cache layout
 
@@ -50,14 +60,16 @@ Cached inputs/products:
 5. Pinned DroidVim checkout.
 6. Gradle dependency and project build caches.
 
-Never reuse native object files across a different NDK, API, ABI, Harbour commit or compiler flags. Source-download caches may be broader than object caches; compiled caches may not.
+Compiled cache keys must change whenever the source commit, NDK, API, ABI, or native compiler flags change.
 
 ## Diagnostics and outputs
 
-The workflow uploads the APK plus metadata, APK listing, badging and SHA-256. A successful build must additionally verify:
-- `harbour`, `hbpp`, `hbmk2`, `hbtest`, `hbi18n` and `hbrun` exist and are executable; `hbrun` is staged from the contrib build tree into the runtime prefix.
-- Every ELF executable is AArch64 and has 16 KiB-compatible LOAD alignment.
-- The APK contains only `arm64-v8a` native libraries.
+A successful run uploads the APK, badging, archive listing, native ELF reports, SHA-256 and build metadata. Acceptance checks include:
+- All expected Harbour command tools exist and are executable.
+- CT and GT static archives are present.
+- The APK contains only `arm64-v8a` native entries and all six required Harbour executables directly under `lib/arm64-v8a`.
+- Every native entry is AArch64 PIE with 16 KiB-compatible LOAD alignment.
+- `apksigner verify` succeeds.
 - Package id is `de.harbour.android`, min SDK 23 and target SDK 34.
 
-The first Actions run is not an acceptance test unless it produces a job, a build log and an APK artifact. Keep failed-run diagnostics; never mark the APK complete based on repository commits alone.
+A CI artifact is not an on-device test. Interactive GT behavior and installation on the Poco M5 still require device verification.
