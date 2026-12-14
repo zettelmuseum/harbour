@@ -69,7 +69,7 @@ perl -0pi -e 's#mLD_LIBRARY_PATH = mAPPFILES \+ "/usr/lib";#mLD_LIBRARY_PATH = m
 grep -q 'HarbourLauncher.install(context);' "$SERVICE"
 grep -q 'mLD_LIBRARY_PATH = mAPPLIB;' "$SERVICE"
 
-perl -0pi -e 's/envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);/envList.add("PATH=" + TermService.getPATH());\n        envList.add("APPLIB=" + TermService.getAPPLIB());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "/harbour");\n        envList.add("HB_INSTALL_BIN=" + TermService.getAPPFILES() + "\/bin");\n        envList.add("HB_INSTALL_LIB=" + TermService.getAPPFILES() + "/harbour/lib");/' "$SHELL"
+perl -0pi -e 's!envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);!envList.add("PATH=" + TermService.getPATH());\n        envList.add("APPLIB=" + TermService.getAPPLIB());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "/harbour");\n        envList.add("HB_INSTALL_BIN=" + TermService.getAPPFILES() + "/bin");\n        envList.add("HB_INSTALL_LIB=" + TermService.getAPPFILES() + "/harbour/lib");!' "$SHELL"
 grep -q 'HB_INSTALL_PREFIX=' "$SHELL"
 grep -q 'HB_INSTALL_BIN=' "$SHELL"
 grep -q 'HB_INSTALL_LIB=' "$SHELL"
