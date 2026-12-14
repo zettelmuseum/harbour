@@ -57,12 +57,8 @@ for library in libhbct.a libhbgt.a; do
   test -s "$HARBOUR_PREFIX/lib/$library"
   install -m 0644 "$HARBOUR_PREFIX/lib/$library" "$ASSETS/$library"
 done
-# Assert that these are actual AArch64 ELF executables, not shared-library stubs.
-READELF="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/26.3.11579264}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-for native in "$NATIVE"/*.so; do
-  "$READELF" -h "$native" | grep -q 'Machine:.*AArch64'
-  "$READELF" -h "$native" | grep -q 'Type:.*DYN'
-done
+# The main workflow performs the authoritative ELF machine/type/page-size checks.
+for native in "$NATIVE"/*.so; do test -s "$native"; done
 
 SERVICE="$APP/term/src/main/java/jackpal/androidterm/TermService.java"
 SHELL="$APP/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
