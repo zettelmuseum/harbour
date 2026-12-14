@@ -111,9 +111,12 @@ done < <(find "$CONTRIB_BIN_DIR" -maxdepth 1 -type f -perm -111 -print0)
 test -x "$HARBOUR_PREFIX/bin/hbrun"
 
 # Reject an empty or obviously host-contaminated install.
-test -x "$HARBOUR_PREFIX/bin/hbmk2"
-test -x "$HARBOUR_PREFIX/bin/harbour"
-test -x "$HARBOUR_PREFIX/bin/hbrun"
+for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
+  test -x "$HARBOUR_PREFIX/bin/$tool" || {
+    echo "Missing Harbour executable: $tool" >&2
+    exit 1
+  }
+done
 file "$HARBOUR_PREFIX"/bin/*
 if find "$HARBOUR_PREFIX" -type f -perm -111 -print0 | xargs -0 -r file | grep -E 'x86-64|Intel 80386|ELF 32-bit'; then
   echo "Non-ARM64 executable found in Harbour staging tree" >&2
