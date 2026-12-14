@@ -19,6 +19,8 @@ git -C "$APP" checkout --detach "$DROIDVIM_COMMIT"
 perl -0pi -e "s/'targetSdk'\s*:\s*28/'targetSdk'   : 34/; s/'minSdk'\s*:\s*21/'minSdk'      : 23/; s/abiX86 = true/abiX86 = false/" "$APP/build.gradle"
 grep -q "'targetSdk'[[:space:]]*:[[:space:]]*34" "$APP/build.gradle"
 grep -q "'minSdk'[[:space:]]*:[[:space:]]*23" "$APP/build.gradle"
+perl -0pi -e "s#// 'NDK'[[:space:]]*:[[:space:]]*'[^']*'#'NDK' : '26.3.11579264'#" "$APP/build.gradle"
+grep -q "'NDK'[[:space:]]*:[[:space:]]*'26.3.11579264'" "$APP/build.gradle"
 grep -q 'abiX86 = false' "$APP/build.gradle"
 
 # Give the terminal flavor its own package identity. Keep both existing
