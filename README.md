@@ -34,7 +34,7 @@ The app requests Android's "All files access" special permission (`MANAGE_EXTERN
 2. APK contains no 32-bit or x86 native libraries.
 3. Harbour runtime libraries and every built Harbour executable are staged and executable.
 4. In the interactive DroidVim terminal, `harbour`, `hbpp`, `hbmk2`, `hbtest`, `hbi18n` and `hbrun` resolve through `PATH`.
-5. `hbmk2 hello.prg` compiles a test program and that program runs inside the terminal.
+5. `hbrun hello.prg` executes a test Harbour source file directly inside the terminal.
 6. Interactive full-screen/text UI test verifies terminal input, resize, colors and cursor handling.
 7. User can grant all-files access from the app and read/write files under shared storage.
 8. Build logs, tool versions, source revisions, output hashes and test results are recorded as workflow artifacts.
