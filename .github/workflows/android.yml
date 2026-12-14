@@ -110,14 +110,12 @@ jobs:
           HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
           HARBOUR_SRC: ${{ runner.temp }}/harbour-core
         run: |
-          if [ ! -x "$HARBOUR_PREFIX/bin/hbrun" ]; then
-            HBRUN_BUILD="$(find "$HARBOUR_SRC/bin/android" -type f -name hbrun -perm -111 -print -quit)"
-            test -n "$HBRUN_BUILD" || {
-              echo "Android hbrun executable missing from cached Harbour build tree" >&2
-              exit 1
-            }
-            install -D -m 0755 "$HBRUN_BUILD" "$HARBOUR_PREFIX/bin/hbrun"
-          fi
+          CONTRIB_BIN_DIR="$HARBOUR_SRC/bin/android/clang"
+          test -d "$CONTRIB_BIN_DIR"
+          mkdir -p "$HARBOUR_PREFIX/bin"
+          while IFS= read -r -d '' executable; do
+            install -m 0755 "$executable" "$HARBOUR_PREFIX/bin/$(basename "$executable")"
+          done < <(find "$CONTRIB_BIN_DIR" -maxdepth 1 -type f -perm -111 -print0)
           test -x "$HARBOUR_PREFIX/bin/hbrun"
 
       - name: Verify Harbour install tree
