@@ -8,7 +8,7 @@ The repository starts with the reproducible build definition and technical desig
 
 ## Fixed upstream inputs
 
-- Harbour source: [harbour/core](https://github.com/harbour/core), tag `v3.2.0`.
+- Harbour source: [harbour/core](https://github.com/harbour/core), tag `v3.2.0`, commit `a7e5dd2b8c6b53d44c69b351f5fddf9c87854ada`.
 - Terminal source: [bilbodabbinz361/droidvim](https://github.com/bilbodabbinz361/droidvim), commit `b33760e123edf0472a1785b7140bda8c9c77c0b4` (DroidVim terminal code; no Vim UI is required).
 - Android ABI: `arm64-v8a` only.
 - Android target SDK: 34; minimum SDK: 23.
