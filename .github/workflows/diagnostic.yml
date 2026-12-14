@@ -39,7 +39,7 @@ jobs:
         run: |
           PREFIX="$RUNNER_TEMP/harbour-prefix"
           mkdir -p "$PREFIX/bin"
-          for tool in harbour hbmk2 hbrun; do
+          for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
             printf '%s\n' '#!/system/bin/sh' 'exit 0' > "$PREFIX/bin/$tool"
             chmod 0755 "$PREFIX/bin/$tool"
           done
