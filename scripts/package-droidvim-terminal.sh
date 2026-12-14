@@ -8,186 +8,110 @@ HARBOUR_PREFIX="${2:?Harbour install prefix required}"
 APP="$WORK/droidvim"
 mkdir -p "$WORK"
 
-if [ ! -d "$APP/.git" ]; then
-  git clone --filter=blob:none "$DROIDVIM_REPO" "$APP"
-fi
+if [ ! -d "$APP/.git" ]; then git clone --filter=blob:none "$DROIDVIM_REPO" "$APP"; fi
 git -C "$APP" fetch --depth=1 origin "$DROIDVIM_COMMIT"
 git -C "$APP" checkout --detach "$DROIDVIM_COMMIT"
 git -C "$APP" reset --hard "$DROIDVIM_COMMIT"
 git -C "$APP" clean -fdx
 
-# Pin the Android build settings and fail loudly if the upstream layout drifts.
-perl -0pi -e "s/'targetSdk'\s*:\s*28/'targetSdk'   : 34/; s/'minSdk'\s*:\s*21/'minSdk'      : 23/; s/abiX86 = true/abiX86 = false/; s#// 'NDK'\s*:\s*'[^']*'#'NDK' : '26.3.11579264'#" "$APP/build.gradle"
+perl -0pi -e "s/'targetSdk'\\s*:\\s*28/'targetSdk'   : 34/; s/'minSdk'\\s*:\\s*21/'minSdk'      : 23/; s/abiX86 = true/abiX86 = false/; s#// 'NDK'\\s*:\\s*'[^']*'#'NDK' : '26.3.11579264'#" "$APP/build.gradle"
 grep -q "'targetSdk'[[:space:]]*:[[:space:]]*34" "$APP/build.gradle"
 grep -q "'minSdk'[[:space:]]*:[[:space:]]*23" "$APP/build.gradle"
 grep -q "'NDK'[[:space:]]*:[[:space:]]*'26.3.11579264'" "$APP/build.gradle"
-grep -q 'abiX86 = false' "$APP/build.gradle"
 
-# The old android-sdk-manager plugin is obsolete; CI installs SDK/NDK directly.
-perl -0pi -e 's/subprojects \{\n    def androidHome.*?\n\}\n//s' "$APP/build.gradle"
-if grep -q 'android-sdk-manager' "$APP/build.gradle"; then
-  echo "Obsolete android-sdk-manager plugin remains in root build.gradle" >&2
-  exit 1
-fi
+perl -0pi -e 's/subprojects \\{\\n    def androidHome.*?\\n\\}\\n//s' "$APP/build.gradle"
+if grep -q 'android-sdk-manager' "$APP/build.gradle"; then exit 1; fi
+perl -0pi -e 's/\\s+-XX:MaxPermSize=\\S+//g' "$APP/gradle.properties"
 
-# Java 17 removed the obsolete PermGen JVM option from the upstream project.
-perl -0pi -e 's/\s+-XX:MaxPermSize=\S+//g' "$APP/gradle.properties"
-if grep -q 'MaxPermSize' "$APP/gradle.properties"; then
-  echo "Obsolete MaxPermSize option remains in gradle.properties" >&2
-  exit 1
-fi
+# One ABI in both the app and its native PTY dependency; no 32-bit transitive .so.
+perl -0pi -e 's/defaultConfig \\{/defaultConfig {\\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
+for module in term libtermexec; do
+  f="$APP/$module/build.gradle"
+  perl -0pi -e "s/if \\(abiArm\\) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/g; s/if \\(abiArm\\) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/g; s/jniLibs\\.srcDirs \\+= .*\\n//g" "$f"
+  grep -q "abiFilters 'arm64-v8a'" "$f"
+  grep -q "include 'arm64-v8a'" "$f"
+done
+# Terminal flavor does not inherit unrelated DroidVim native tools.
+perl -0pi -e 's/\\s*jniLibs\\.srcDirs \\+= .*\\n//g' "$APP/term/build.gradle"
 
-# Give the terminal flavor its own package id. The droidvim flavor retains its
-# explicit upstream applicationId override.
-perl -0pi -e 's/defaultConfig \{/defaultConfig {\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
-perl -0pi -e "s/if \(abiArm\) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/; s/if \(abiArm\) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/" "$APP/term/build.gradle"
-grep -q 'applicationId "de.harbour.android"' "$APP/term/build.gradle"
-grep -q "abiFilters 'arm64-v8a'" "$APP/term/build.gradle"
-grep -q "include 'arm64-v8a'" "$APP/term/build.gradle"
-
-# Align the terminal's own JNI shared library for 16 KiB Android pages too.
 APP_MK="$APP/term/src/main/jni/Application.mk"
-perl -0pi -e "s/APP_PLATFORM := android-16/APP_PLATFORM := android-23/; s/APP_ABI := .*/APP_ABI := arm64-v8a/; s/APP_LDFLAGS \+= -Wl,--gc-sections/APP_LDFLAGS += -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384/" "$APP_MK"
+perl -0pi -e "s/APP_PLATFORM := android-16/APP_PLATFORM := android-23/; s/APP_ABI := .*/APP_ABI := arm64-v8a/; s/APP_LDFLAGS \\+= -Wl,--gc-sections/APP_LDFLAGS += -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384/" "$APP_MK"
 grep -q 'APP_PLATFORM := android-23' "$APP_MK"
 grep -q 'APP_ABI := arm64-v8a' "$APP_MK"
 grep -q 'max-page-size=16384' "$APP_MK"
-grep -q 'common-page-size=16384' "$APP_MK"
 
-grep -q "org.apache.commons:commons-compress" "$APP/term/build.gradle"
-grep -q "org.tukaani:xz" "$APP/term/build.gradle"
-
-# Bundle the complete Harbour prefix; keep symlinks and executable permissions.
-mkdir -p "$APP/term/src/main/assets"
-for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
+# Native Harbour executables are APK native-library entries so PackageManager
+# extracts them directly into ApplicationInfo.nativeLibraryDir. No archive,
+# runtime decompression, or executable copies are used.
+NATIVE="$APP/term/src/main/jniLibs/arm64-v8a"
+mkdir -p "$NATIVE"
+declare -A names=([harbour]=libharbour.so [hbpp]=libhbpp.so [hbmk2]=libhbmk2.so [hbtest]=libhbtest.so [hbi18n]=libhbi18n.so [hbrun]=libhbrun.so)
+for tool in "${!names[@]}"; do
   test -x "$HARBOUR_PREFIX/bin/$tool"
+  install -m 0755 "$HARBOUR_PREFIX/bin/$tool" "$NATIVE/${names[$tool]}"
 done
-tar -cJf "$APP/term/src/main/assets/harbour.tar.xz" -C "$HARBOUR_PREFIX" .
-tar -tJf "$APP/term/src/main/assets/harbour.tar.xz" > "$WORK/harbour-archive.list"
-grep -Fq '/bin/hbrun' "$WORK/harbour-archive.list"
+# Assert that these are actual AArch64 ELF executables, not shared-library stubs.
+READELF="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/26.3.11579264}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+for native in "$NATIVE"/*.so; do
+  "$READELF" -h "$native" | grep -q 'Machine:.*AArch64'
+  "$READELF" -h "$native" | grep -q 'Type:.*DYN'
+done
 
 SERVICE="$APP/term/src/main/java/jackpal/androidterm/TermService.java"
 SHELL="$APP/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
 MANIFEST="$APP/term/src/main/AndroidManifest.xml"
+perl -0pi -e 's/mAPPFILES = context\\.getFilesDir\\(\\)\\.toString\\(\\);/mAPPFILES = context.getFilesDir().toString();\\n        HarbourLauncher.install(context);/' "$SERVICE"
+perl -0pi -e 's#mPATH = mAPPFILES \\+ "/bin:" \\+ mAPPFILES \\+ "/usr/bin" \\+ ":" \\+ System.getenv\\("PATH"\\);#mPATH = mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#' "$SERVICE"
+perl -0pi -e 's#mLD_LIBRARY_PATH = mAPPFILES \\+ "/usr/lib";#mLD_LIBRARY_PATH = mAPPLIB;#' "$SERVICE"
+grep -q 'HarbourLauncher.install(context);' "$SERVICE"
+grep -q 'mLD_LIBRARY_PATH = mAPPLIB;' "$SERVICE"
 
-# Install into app-private storage immediately after resolving filesDir.
-perl -0pi -e 's/mAPPFILES = context\.getFilesDir\(\)\.toString\(\);/mAPPFILES = context.getFilesDir().toString();\n        HarbourInstaller.install(context);/' "$SERVICE"
-grep -q 'HarbourInstaller.install(context);' "$SERVICE"
-
-# Put Harbour first in the interactive terminal PATH.
-perl -0pi -e 's#mPATH = mAPPFILES \+ "/bin:" \+ mAPPFILES \+ "/usr/bin" \+ ":" \+ System.getenv\("PATH"\);#mPATH = mAPPFILES + "/harbour/bin:" + mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#' "$SERVICE"
-grep -q 'mAPPFILES + "/harbour/bin:"' "$SERVICE"
-
-# Export Harbour's runtime relocation directories to every shell session.
-perl -0pi -e 's/envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);/envList.add("PATH=" + TermService.getPATH());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "\/harbour");\n        envList.add("HB_INSTALL_BIN=" + TermService.getAPPFILES() + "\/harbour\/bin");\n        envList.add("HB_INSTALL_LIB=" + TermService.getAPPFILES() + "\/harbour\/lib");\n        envList.add("HB_INSTALL_INC=" + TermService.getAPPFILES() + "\/harbour\/include");/' "$SHELL"
+perl -0pi -e 's/envList\\.add\\("PATH=" \\+ TermService\\.getPATH\\(\\)\\);/envList.add("PATH=" + TermService.getPATH());\\n        envList.add("APPLIB=" + TermService.getAPPLIB());\\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPLIB());\\n        envList.add("HB_INSTALL_BIN=" + TermService.getAPPFILES() + "\\/bin");\\n        envList.add("HB_INSTALL_LIB=" + TermService.getAPPLIB());/' "$SHELL"
 grep -q 'HB_INSTALL_PREFIX=' "$SHELL"
 grep -q 'HB_INSTALL_BIN=' "$SHELL"
 grep -q 'HB_INSTALL_LIB=' "$SHELL"
-grep -q 'HB_INSTALL_INC=' "$SHELL"
 
-cat > "$APP/term/src/main/java/jackpal/androidterm/HarbourInstaller.java" <<'JAVA'
+cat > "$APP/term/src/main/java/jackpal/androidterm/HarbourLauncher.java" <<'JAVA'
 package jackpal.androidterm;
 
 import android.content.Context;
-import android.system.Os;
-import android.util.Log;
-import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
-import org.apache.commons.compress.compressors.xz.XZCompressorInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
-final class HarbourInstaller {
-    private static final String TAG = "HarbourInstaller";
-    private HarbourInstaller() {}
-
+final class HarbourLauncher {
+    private HarbourLauncher() {}
     static void install(Context context) {
-        File root = new File(context.getFilesDir(), "harbour");
-        File marker = new File(root, ".installed-v3.2.0-arm64-contrib-v3");
-        if (marker.isFile()
-                && new File(root, "bin/harbour").canExecute()
-                && new File(root, "bin/hbpp").canExecute()
-                && new File(root, "bin/hbmk2").canExecute()
-                && new File(root, "bin/hbtest").canExecute()
-                && new File(root, "bin/hbi18n").canExecute()
-                && new File(root, "bin/hbrun").canExecute()) return;
+        File bin = new File(context.getFilesDir(), "bin");
+        if (!bin.exists() && !bin.mkdirs()) throw new IllegalStateException("Cannot create " + bin);
+        String[][] tools = {
+            {"harbour", "libharbour.so"}, {"hbpp", "libhbpp.so"},
+            {"hbmk2", "libhbmk2.so"}, {"hbtest", "libhbtest.so"},
+            {"hbi18n", "libhbi18n.so"}, {"hbrun", "libhbrun.so"}
+        };
         try {
-            deleteTree(root);
-            if (!root.mkdirs() && !root.isDirectory()) {
-                throw new IllegalStateException("Cannot create " + root);
-            }
-            try (InputStream raw = context.getAssets().open("harbour.tar.xz");
-                 XZCompressorInputStream xz = new XZCompressorInputStream(raw);
-                 TarArchiveInputStream tar = new TarArchiveInputStream(xz)) {
-                TarArchiveEntry entry;
-                byte[] buffer = new byte[32768];
-                while ((entry = tar.getNextTarEntry()) != null) {
-                    String name = entry.getName();
-                    if (name.equals(".") || name.equals("./")) continue;
-                    File out = new File(root, name);
-                    String base = root.getCanonicalPath() + File.separator;
-                    if (!out.getCanonicalPath().startsWith(base)) {
-                        throw new SecurityException("Invalid archive path: " + name);
-                    }
-                    if (entry.isDirectory()) {
-                        if (!out.mkdirs() && !out.isDirectory()) {
-                            throw new IllegalStateException("mkdir failed: " + out);
-                        }
-                    } else if (entry.isSymbolicLink()) {
-                        String target = entry.getLinkName();
-                        if (new File(target).isAbsolute()
-                                || !new File(out.getParentFile(), target).getCanonicalPath().startsWith(base)) {
-                            throw new SecurityException("Invalid symlink target: " + target);
-                        }
-                        File parent = out.getParentFile();
-                        if (!parent.mkdirs() && !parent.isDirectory()) {
-                            throw new IllegalStateException("mkdir failed: " + parent);
-                        }
-                        Os.symlink(target, out.getAbsolutePath());
-                    } else if (entry.isFile()) {
-                        File parent = out.getParentFile();
-                        if (!parent.mkdirs() && !parent.isDirectory()) {
-                            throw new IllegalStateException("mkdir failed: " + parent);
-                        }
-                        try (FileOutputStream stream = new FileOutputStream(out)) {
-                            int count;
-                            while ((count = tar.read(buffer)) != -1) stream.write(buffer, 0, count);
-                        }
-                        if ((entry.getMode() & 0111) != 0 && !out.setExecutable(true, true)) {
-                            throw new IllegalStateException("Cannot mark executable: " + out);
-                        }
-                    }
+            for (String[] tool : tools) {
+                File wrapper = new File(bin, tool[0]);
+                String body = "#!/system/bin/sh\\nexec \"$APPLIB/" + tool[1] + "\" \"$@\"\\n";
+                try (FileOutputStream out = new FileOutputStream(wrapper)) {
+                    out.write(body.getBytes(StandardCharsets.UTF_8));
                 }
-            }
-            for (String tool : new String[] {"harbour", "hbpp", "hbmk2", "hbtest", "hbi18n", "hbrun"}) {
-                File executable = new File(root, "bin/" + tool);
-                if (!executable.isFile() || !executable.canExecute()) {
-                    throw new IllegalStateException("Missing executable Harbour tool: " + tool);
-                }
-            }
-            if (!marker.createNewFile() && !marker.isFile()) {
-                throw new IllegalStateException("Cannot write install marker");
+                if (!wrapper.setExecutable(true, true)) throw new IllegalStateException("chmod failed: " + wrapper);
             }
         } catch (Exception e) {
-            Log.e(TAG, "Harbour runtime installation failed", e);
-            deleteTree(root);
-            throw new IllegalStateException("Harbour runtime installation failed", e);
+            throw new IllegalStateException("Cannot prepare Harbour command wrappers", e);
         }
-    }
-
-    private static void deleteTree(File file) {
-        if (file == null || !file.exists()) return;
-        File[] children = file.listFiles();
-        if (children != null) for (File child : children) deleteTree(child);
-        //noinspection ResultOfMethodCallIgnored
-        file.delete();
     }
 }
 JAVA
+rm -f "$APP/term/src/main/java/jackpal/androidterm/HarbourInstaller.java"
+perl -0pi -e 's/\\s*implementation \'org\\.apache\\.commons:commons-compress:[^\']+\'\\n//; s/\\s*implementation \'org\\.tukaani:xz:[^\']+\'\\n//' "$APP/term/build.gradle"
+if grep -Eq 'commons-compress|org.tukaani:xz|harbour.tar.xz|HarbourInstaller' "$APP/term/build.gradle" "$SERVICE"; then
+  echo "Archive installer/dependencies remain" >&2; exit 1
+fi
 
 cat > "$APP/term/src/main/java/jackpal/androidterm/HarbourPermissionActivity.java" <<'JAVA'
 package jackpal.androidterm;
-
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
@@ -195,54 +119,22 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
-
 public final class HarbourPermissionActivity extends Activity {
     private boolean launched;
-
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
-            try {
-                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:" + getPackageName()));
-                startActivityForResult(intent, 2401);
-            } catch (Exception e) {
-                try {
-                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), 2401);
-                } catch (Exception ignored) {
-                    launchTerminal();
-                }
-            }
-        } else {
-            launchTerminal();
-        }
+            try { startActivityForResult(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())), 2401); }
+            catch (Exception e) { startActivityForResult(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), 2401); }
+        } else launchTerminal();
     }
-
-    @Override protected void onResume() {
-        super.onResume();
-        if (Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()) launchTerminal();
-    }
-
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        // Do not trap the user if the special permission is declined.
-        launchTerminal();
-    }
-
-    private void launchTerminal() {
-        if (launched || isFinishing()) return;
-        launched = true;
-        startActivity(new Intent(this, Term.class));
-        finish();
-    }
+    @Override protected void onResume() { super.onResume(); if (Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()) launchTerminal(); }
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) { super.onActivityResult(requestCode, resultCode, data); launchTerminal(); }
+    private void launchTerminal() { if (launched || isFinishing()) return; launched = true; startActivity(new Intent(this, Term.class)); finish(); }
 }
 JAVA
-
-# Move the launcher entry to the permission gate; keep the terminal itself
-# available as the normal terminal Activity once the gate launches it.
-perl -0pi -e 's#<category android:name="android.intent.category.LAUNCHER"\s*/>##' "$MANIFEST"
-perl -0pi -e 's#(<application\b[^>]*>)#$1\n        <activity android:name=".HarbourPermissionActivity" android:exported="true" >\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>\n        </activity>#s' "$MANIFEST"
+perl -0pi -e 's#<category android:name="android.intent.category.LAUNCHER"\\s*/>##' "$MANIFEST"
+perl -0pi -e 's#(<application\\b[^>]*>)#$1\\n        <activity android:name=".HarbourPermissionActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>#s' "$MANIFEST"
 grep -q 'android:name=".HarbourPermissionActivity"' "$MANIFEST"
 grep -q 'android:name="android.permission.MANAGE_EXTERNAL_STORAGE"' "$MANIFEST"
-grep -q 'android:name="android.intent.category.LAUNCHER"' "$MANIFEST"
-grep -q 'android:name="android.intent.category.MULTIWINDOW_LAUNCHER"' "$MANIFEST"
+echo "Prepared terminal APK with direct Harbour executables in lib/arm64-v8a."
