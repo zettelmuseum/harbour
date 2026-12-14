@@ -93,9 +93,21 @@ make -j"$JOBS" install \
   HB_BUILD_STRIP=all \
   HB_INSTALL_PREFIX="$HARBOUR_PREFIX"
 
+# The contrib orchestrator installs contrib binaries into the source
+# build-tree bin/<platform>/<compiler> directory. Stage hbrun into the same
+# private runtime prefix as the core commands so the APK actually contains it.
+HBRUN_BUILD="$(find "$HARBOUR_SRC/bin/android" -type f -name hbrun -perm -111 -print -quit)"
+if [ -z "$HBRUN_BUILD" ]; then
+  echo "Android hbrun executable was not produced by contrib/hbrun/hbrun.hbp" >&2
+  find "$HARBOUR_SRC/bin/android" -maxdepth 5 -type f -print | sort
+  exit 1
+fi
+install -D -m 0755 "$HBRUN_BUILD" "$HARBOUR_PREFIX/bin/hbrun"
+
 # Reject an empty or obviously host-contaminated install.
 test -x "$HARBOUR_PREFIX/bin/hbmk2"
 test -x "$HARBOUR_PREFIX/bin/harbour"
+test -x "$HARBOUR_PREFIX/bin/hbrun"
 file "$HARBOUR_PREFIX"/bin/*
 if find "$HARBOUR_PREFIX" -type f -perm -111 -print0 | xargs -0 -r file | grep -E 'x86-64|Intel 80386|ELF 32-bit'; then
   echo "Non-ARM64 executable found in Harbour staging tree" >&2
