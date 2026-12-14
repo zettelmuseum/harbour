@@ -125,14 +125,6 @@ final class HarbourLauncher {
                 if (!wrapper.setExecutable(true, true)) throw new IllegalStateException("chmod failed: " + wrapper);
             }
 
-            for (String[] tool : tools) {
-                File wrapper = new File(bin, tool[0]);
-                String body = "#!/system/bin/sh\nexec \"$APPLIB/" + tool[1] + "\" \"$@\"\n";
-                try (FileOutputStream out = new FileOutputStream(wrapper)) {
-                    out.write(body.getBytes(StandardCharsets.UTF_8));
-                }
-                if (!wrapper.setExecutable(true, true)) throw new IllegalStateException("chmod failed: " + wrapper);
-            }
         } catch (Exception e) {
             throw new IllegalStateException("Cannot prepare Harbour command wrappers", e);
         }
