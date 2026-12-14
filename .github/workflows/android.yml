@@ -113,7 +113,7 @@ jobs:
           path: |
             ${{ runner.temp }}/harbour-core
             ${{ github.workspace }}/out/harbour
-          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c-o2-page16k-fulltree-v2
+          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c-o2-page16k-fulltree-v3
 
       - name: Build Harbour 3.2.0 for Android ARM64
         if: steps.harbour-cache.outputs.cache-hit != 'true'
@@ -177,7 +177,7 @@ jobs:
           path: |
             ${{ runner.temp }}/harbour-core
             ${{ github.workspace }}/out/harbour
-          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c-o2-page16k-fulltree-v2
+          key: harbour-arm64-android-api23-ndk${{ env.ANDROID_NDK_VERSION }}-v3.2.0-a7e5dd2-static-c-o2-page16k-fulltree-v3
 
       - name: Cache pinned DroidVim terminal checkout
         uses: actions/cache@v4
@@ -224,6 +224,12 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee out/apk/badging.txt
           unzip -l "$APK" | tee out/apk/apk-files.txt
           grep -q 'lib/arm64-v8a/libharbour.so' out/apk/apk-files.txt
+          grep -q 'assets/harbour/libhbct.a' out/apk/apk-files.txt
+          grep -q 'assets/harbour/libhbgt.a' out/apk/apk-files.txt
+          if grep -q 'harbour.tar.xz' out/apk/apk-files.txt; then
+            echo "Legacy Harbour archive must not be packaged" >&2
+            exit 1
+          fi
           for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
             grep -q "lib/arm64-v8a/lib$tool.so" out/apk/apk-files.txt
           done
