@@ -81,6 +81,13 @@ for native in "$NATIVE"/*.so; do test -s "$native"; done
 SERVICE="$APP/term/src/main/java/jackpal/androidterm/TermService.java"
 SHELL="$APP/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
 MANIFEST="$APP/term/src/main/AndroidManifest.xml"
+TERM="$APP/term/src/main/java/jackpal/androidterm/Term.java"
+# The upstream terminal flavor routes first launch through the Vim installer
+# even though doInstallVim is false. Bypass that installer and proceed to the
+# normal permission gate; Harbour uses Android /system/bin/sh directly.
+perl -0pi -e 's/if \(FLAVOR_TERMINAL\) \{\s*doInstall = !TermVimInstaller\.getTermInstallStatus\(this\);\s*\}/if (FLAVOR_TERMINAL) {\n            doInstall = false;\n        }/' "$TERM"
+grep -q 'if (FLAVOR_TERMINAL) {[[:space:]]*' "$TERM"
+grep -q 'doInstall = false;' "$TERM"
 perl -0pi -e 's/mAPPFILES = context\.getFilesDir\(\)\.toString\(\);/mAPPFILES = context.getFilesDir().toString();\n        HarbourLauncher.install(context);/' "$SERVICE"
 perl -0pi -e 's#mPATH = mAPPFILES \+ "/bin:" \+ mAPPFILES \+ "/usr/bin" \+ ":" \+ System.getenv\("PATH"\);#mPATH = mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#' "$SERVICE"
 perl -0pi -e 's#mLD_LIBRARY_PATH = mAPPFILES \+ "/usr/lib";#mLD_LIBRARY_PATH = mAPPLIB;#' "$SERVICE"
