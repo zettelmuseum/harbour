@@ -186,7 +186,56 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee out/apk/badging.txt
           unzip -l "$APK" | tee out/apk/apk-files.txt
           grep -q 'lib/arm64-v8a/' out/apk/apk-files.txt
-          unzip -p "$APK" assets/harbour.tar.xz | tar -tJf - | grep -Eq '(^|/)bin/hbrun$'
+          unzip -p "$APK" assets/harbour.tar.xz > "$RUNNER_TEMP/harbour-runtime.tar.xz"
+          tar -tJf "$RUNNER_TEMP/harbour-runtime.tar.xz" > out/apk/harbour-archive-files.txt
+          grep -Eq '(^|/)bin/hbrun
+          if grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/' out/apk/apk-files.txt; then
+            echo "Unexpected non-arm64 native ABI in APK" >&2
+            exit 1
+          fi
+          mkdir -p out/apk/native
+          unzip -q "$APK" 'lib/arm64-v8a/*.so' -d out/apk/native
+          for native_so in out/apk/native/lib/arm64-v8a/*.so; do
+            test -f "$native_so"
+            alignments="$("$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -lW "$native_so" | awk '$1 == "LOAD" { print $NF }')"
+            test -n "$alignments"
+            while IFS= read -r align; do
+              value=$((16#${align#0x}))
+              if [ "$value" -lt 16384 ]; then
+                echo "Native library lacks 16 KiB LOAD alignment: $native_so ($align)" >&2
+                exit 1
+              fi
+            done <<< "$alignments"
+          done
+          sha256sum "$APK" | tee out/apk/SHA256SUMS
+
+      - name: Build metadata
+        if: always()
+        run: |
+          mkdir -p out/metadata
+          {
+            echo "Harbour tag: $HARBOUR_TAG"
+            echo "Harbour commit: $HARBOUR_COMMIT"
+            echo "DroidVim commit: $DROIDVIM_COMMIT"
+            echo "NDK: $ANDROID_NDK_VERSION"
+            echo "Android API: $ANDROID_API"
+            echo "ABI: arm64-v8a"
+            clang --version || true
+            java -version 2>&1 || true
+            gradle --version || true
+          } > out/metadata/build-info.txt
+
+      - name: Upload APK and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbour-3.2.0-android-arm64
+          path: |
+            out/apk/
+            out/metadata/
+          if-no-files-found: warn
+          retention-days: 30
+ out/apk/harbour-archive-files.txt
           if grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/' out/apk/apk-files.txt; then
             echo "Unexpected non-arm64 native ABI in APK" >&2
             exit 1
