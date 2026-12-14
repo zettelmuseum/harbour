@@ -60,10 +60,18 @@ grep -q 'common-page-size=16384' "$EXEC_MK"
 rm -rf "$APP/term/src/main/jniLibs"
 NATIVE="$APP/term/src/main/jniLibs/arm64-v8a"
 mkdir -p "$NATIVE"
+# Only real ELF executables belong in jniLibs. Harbour may also stage
+# bytecode/module payloads with executable mode bits; those are data, not ELF.
+MODULES="$APP/term/src/main/assets/harbour/lib"
+mkdir -p "$MODULES"
 for executable in "$HARBOUR_PREFIX"/bin/*; do
   [ -f "$executable" ] && [ -x "$executable" ] || continue
   tool="${executable##*/}"
-  install -m 0755 "$executable" "$NATIVE/lib${tool}.so"
+  if file -b "$executable" | grep -q '^ELF'; then
+    install -m 0755 "$executable" "$NATIVE/lib${tool}.so"
+  else
+    install -m 0644 "$executable" "$MODULES/$tool"
+  fi
 done
 for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
   test -s "$NATIVE/lib${tool}.so"
@@ -115,18 +123,19 @@ final class HarbourLauncher {
         if (!bin.exists() && !bin.mkdirs()) throw new IllegalStateException("Cannot create " + bin);
         File lib = new File(context.getFilesDir(), "harbour/lib");
         if (!lib.exists() && !lib.mkdirs()) throw new IllegalStateException("Cannot create " + lib);
-        for (String archive : new String[] {"libhbct.a", "libhbgt.a"}) {
-            File target = new File(lib, archive);
-            if (!target.isFile()) {
-                try (InputStream in = context.getAssets().open("harbour/" + archive);
+        try {
+            for (String asset : context.getAssets().list("harbour/lib")) {
+                File target = new File(lib, asset);
+                if (target.isFile()) continue;
+                try (InputStream in = context.getAssets().open("harbour/lib/" + asset);
                      FileOutputStream out = new FileOutputStream(target)) {
                     byte[] buffer = new byte[16384];
                     int count;
                     while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-                } catch (Exception e) {
-                    throw new IllegalStateException("Cannot install Harbour contrib library " + archive, e);
                 }
             }
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot install Harbour libraries/modules", e);
         }
         File nativeDir = new File(context.getApplicationInfo().nativeLibraryDir);
         File[] nativeFiles = nativeDir.listFiles();
