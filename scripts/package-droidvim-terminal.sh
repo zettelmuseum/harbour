@@ -145,9 +145,13 @@ final class HarbourLauncher {
 }
 JAVA
 rm -f "$APP/term/src/main/java/jackpal/androidterm/HarbourInstaller.java"
-sed -i '/commons-compress/d; /org.tukaani:xz/d' "$APP/term/build.gradle"
-if grep -Eq 'commons-compress|org.tukaani:xz|harbour.tar.xz|HarbourInstaller' "$APP/term/build.gradle" "$SERVICE"; then
-  echo "Archive installer/dependencies remain" >&2; exit 1
+# Keep the Java archive/XZ libraries required by the inherited terminal
+# settings/runtime installer. Harbour itself is no longer installed from an
+# archive; no XZ/Commons Compress native payload is bundled in APK lib/.
+grep -q "org.apache.commons:commons-compress:1.21" "$APP/term/build.gradle"
+grep -q "org.tukaani:xz:1.8" "$APP/term/build.gradle"
+if grep -Eq 'harbour.tar.xz|HarbourInstaller' "$APP/term/build.gradle" "$SERVICE"; then
+  echo "Obsolete Harbour archive installer remains" >&2; exit 1
 fi
 
 cat > "$APP/term/src/main/java/jackpal/androidterm/HarbourPermissionActivity.java" <<'JAVA'
