@@ -14,38 +14,47 @@ fi
 git -C "$APP" fetch --depth=1 origin "$DROIDVIM_COMMIT"
 git -C "$APP" checkout --detach "$DROIDVIM_COMMIT"
 
-# Keep the DroidVim terminal code and PTY implementation; exclude Vim UI/runtime.
-# Set a modern target SDK and arm64-only ABI in the upstream project settings.
-sed -i "s/'compileSdk'[[:space:]]*:[[:space:]]*34/'compileSdk'  : 34/" "$APP/build.gradle"
-sed -i "s/'targetSdk'[[:space:]]*:[[:space:]]*28/'targetSdk'   : 34/" "$APP/build.gradle"
-sed -i "s/'minSdk'[[:space:]]*:[[:space:]]*21/'minSdk'      : 23/" "$APP/build.gradle"
-sed -i 's/abiX86 = true/abiX86 = false/' "$APP/build.gradle"
-sed -i 's/abiArm = true/abiArm = true/' "$APP/build.gradle"
-sed -i "s/if (abiArm) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/" "$APP/term/build.gradle"
-sed -i "s/if (abiArm) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/" "$APP/term/build.gradle"
-# The application identity is distinct from DroidVim.
-sed -i '0,/defaultConfig {/s/defaultConfig {/defaultConfig {\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
+# Apply explicit Android/ABI settings and fail if the pinned upstream layout
+# changes. This makes source drift visible instead of silently packaging wrong.
+perl -0pi -e "s/'targetSdk'\\s*:\\s*28/'targetSdk'   : 34/; s/'minSdk'\\s*:\\s*21/'minSdk'      : 23/; s/abiX86 = true/abiX86 = false/" "$APP/build.gradle"
+grep -q "'targetSdk'[[:space:]]*:[[:space:]]*34" "$APP/build.gradle"
+grep -q "'minSdk'[[:space:]]*:[[:space:]]*23" "$APP/build.gradle"
+grep -q 'abiX86 = false' "$APP/build.gradle"
 
+# Give the terminal flavor its own package identity. Keep both existing
+# defaultConfig blocks and inject applicationId only once.
+perl -0pi -e 's/defaultConfig \\{/defaultConfig {\\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
+perl -0pi -e "s/if \\(abiArm\\) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/; s/if \\(abiArm\\) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/" "$APP/term/build.gradle"
+grep -q 'applicationId "de.harbour.android"' "$APP/term/build.gradle"
+grep -q "abiFilters 'arm64-v8a'" "$APP/term/build.gradle"
+grep -q "include 'arm64-v8a'" "$APP/term/build.gradle"
+
+# Bundle the complete staged Harbour prefix. Keep symlinks and executable bits.
 mkdir -p "$APP/term/src/main/assets"
-tar -cJf "$APP/term/src/main/assets/harbour.tar.xz" -C "$HARBOUR_PREFIX" $(find "$HARBOUR_PREFIX" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
+tar -cJf "$APP/term/src/main/assets/harbour.tar.xz" -C "$HARBOUR_PREFIX" .
 
-# Extend the existing DroidVim PATH and expose Harbour's relocatable install tree.
 SERVICE="$APP/term/src/main/java/jackpal/androidterm/TermService.java"
-sed -i 's#mPATH = mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#mPATH = mAPPFILES + "/harbour/bin:" + mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#' "$SERVICE"
-
-# The terminal already exports its own PATH/HOME/TMPDIR. Add Harbour's install
-# metadata alongside those environment variables for hbmk2 and generated apps.
 SHELL="$APP/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
-sed -i '/envList.add("PATH=" + TermService.getPATH());/a\        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "/harbour");\n        envList.add("HB_LIB_INSTALL=" + TermService.getAPPFILES() + "/harbour/lib");\n        envList.add("HB_INC_INSTALL=" + TermService.getAPPFILES() + "/harbour/include");' "$SHELL"
 
-# Install the Harbour payload once, in app-private storage. The XZ/TAR
-# dependencies are already part of the upstream terminal module.
+# TermService constructs PATH in getInitialCommand(); prepend Harbour before
+# the normal terminal directories, retaining the upstream PATH tail.
+perl -0pi -e 's#mPATH = mAPPFILES \\+ "/bin:" \\+ mAPPFILES \\+ "/usr/bin" \\+ ":" \\+ System.getenv\\("PATH"\\);#mPATH = mAPPFILES + "/harbour/bin:" + mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#' "$SERVICE"
+grep -q 'mAPPFILES + "/harbour/bin:"' "$SERVICE"
+
+# Install into app-private storage before the service starts its sessions.
+perl -0pi -e 's/mAPPFILES = context\\.getFilesDir\\(\\)\\.toString\\(\\);/mAPPFILES = context.getFilesDir().toString();\\n        HarbourInstaller.install(context);/' "$SERVICE"
+grep -q 'HarbourInstaller.install(context);' "$SERVICE"
+
+# Export Harbour's relocation paths to the shell alongside DroidVim's env.
+perl -0pi -e 's/envList\\.add\\("PATH=" \\+ TermService\\.getPATH\\(\\)\\);/envList.add("PATH=" + TermService.getPATH());\\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "\/harbour");\\n        envList.add("HB_LIB_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/lib");\\n        envList.add("HB_INC_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/include");/' "$SHELL"
+grep -q 'HB_INSTALL_PREFIX=' "$SHELL"
+
 cat > "$APP/term/src/main/java/jackpal/androidterm/HarbourInstaller.java" <<'JAVA'
 package jackpal.androidterm;
 
 import android.content.Context;
-import android.util.Log;
 import android.system.Os;
+import android.util.Log;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream;
@@ -70,12 +79,16 @@ final class HarbourInstaller {
                 TarArchiveEntry entry;
                 byte[] buffer = new byte[32768];
                 while ((entry = tar.getNextTarEntry()) != null) {
-                    File out = new File(root, entry.getName());
+                    String name = entry.getName();
+                    if (name.equals(".") || name.equals("./")) continue;
+                    File out = new File(root, name);
                     String base = root.getCanonicalPath() + File.separator;
-                    if (!out.getCanonicalPath().startsWith(base)) throw new SecurityException("Invalid archive path");
+                    if (!out.getCanonicalPath().startsWith(base)) throw new SecurityException("Invalid archive path: " + name);
                     if (entry.isDirectory()) {
                         if (!out.mkdirs() && !out.isDirectory()) throw new IllegalStateException("mkdir failed: " + out);
                     } else if (entry.isSymbolicLink()) {
+                        File parent = out.getParentFile();
+                        if (!parent.mkdirs() && !parent.isDirectory()) throw new IllegalStateException("mkdir failed: " + parent);
                         Os.symlink(entry.getLinkName(), out.getAbsolutePath());
                     } else if (entry.isFile()) {
                         File parent = out.getParentFile();
@@ -90,10 +103,10 @@ final class HarbourInstaller {
             }
             File hbmk2 = new File(root, "bin/hbmk2");
             File harbour = new File(root, "bin/harbour");
-            if (!hbmk2.isFile() || !harbour.isFile() || !hbmk2.setExecutable(true, true) && !hbmk2.canExecute()) {
+            if (!hbmk2.isFile() || !harbour.isFile() || (!hbmk2.setExecutable(true, true) && !hbmk2.canExecute())) {
                 throw new IllegalStateException("Harbour compiler payload is incomplete");
             }
-            marker.createNewFile();
+            if (!marker.createNewFile() && !marker.isFile()) throw new IllegalStateException("Cannot write install marker");
         } catch (Exception e) {
             Log.e(TAG, "Harbour runtime installation failed", e);
             deleteTree(root);
@@ -110,10 +123,6 @@ final class HarbourInstaller {
 }
 JAVA
 
-# Invoke extraction after app-private paths have been initialized in TermService.
-sed -i '/mAPPFILES = context.getFilesDir().toString();/a\        HarbourInstaller.install(context);' "$SERVICE"
-
-# Dedicated launcher gate for Android's special all-files-access permission.
 cat > "$APP/term/src/main/java/jackpal/androidterm/HarbourPermissionActivity.java" <<'JAVA'
 package jackpal.androidterm;
 
@@ -126,30 +135,18 @@ import android.os.Environment;
 import android.provider.Settings;
 
 public final class HarbourPermissionActivity extends Activity {
-    private static final int REQUEST_ALL_FILES = 2401;
+    private boolean launched;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        continueToTerminal();
-    }
-
-    @Override protected void onResume() {
-        super.onResume();
-        if (Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()) {
-            launchTerminal();
-        }
-    }
-
-    private void continueToTerminal() {
         if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
             try {
                 Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                         Uri.parse("package:" + getPackageName()));
-                startActivityForResult(intent, REQUEST_ALL_FILES);
+                startActivityForResult(intent, 2401);
             } catch (Exception e) {
                 try {
-                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
-                            REQUEST_ALL_FILES);
+                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), 2401);
                 } catch (Exception ignored) {
                     launchTerminal();
                 }
@@ -159,23 +156,36 @@ public final class HarbourPermissionActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()) launchTerminal();
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        // Do not trap the user if the special permission is declined.
         launchTerminal();
     }
 
     private void launchTerminal() {
-        if (isFinishing()) return;
-        Intent intent = new Intent(this, Term.class);
-        startActivity(intent);
+        if (launched || isFinishing()) return;
+        launched = true;
+        startActivity(new Intent(this, Term.class));
         finish();
     }
 }
 JAVA
 
 MANIFEST="$APP/term/src/main/AndroidManifest.xml"
-# Keep Term as the terminal Activity but move the launcher filter to the permission gate.
-sed -i '/android:name=".Term"/,/android:windowSoftInputMode/ s#<category android:name="android.intent.category.LAUNCHER"/>##' "$MANIFEST"
-sed -i '/<application$/a\        <activity android:name=".HarbourPermissionActivity" android:exported="true" android:theme="@style/App_Theme_Light">\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>\n        </activity>' "$MANIFEST"
+# The upstream manifest already declares MANAGE_EXTERNAL_STORAGE. Move the
+# launcher category from Term to the small permission gate. Insert the activity
+# only after the complete application start tag (not inside its attributes).
+perl -0pi -e 's/\\s*<category android:name="android.intent.category.LAUNCHER"\\s*\\/>//' "$MANIFEST"
+perl -0pi -e 's#(<application(?:(?!>).)*tools:ignore="DataExtractionRules">)#$1\\n        <activity android:name=".HarbourPermissionActivity" android:exported="true" android:theme="@style/App_Theme_Light">\\n            <intent-filter>\\n                <action android:name="android.intent.action.MAIN"/>\\n                <category android:name="android.intent.category.LAUNCHER"/>\\n            </intent-filter>\\n        </activity>#s' "$MANIFEST"
+grep -q 'android:name=".HarbourPermissionActivity"' "$MANIFEST"
+grep -q 'android:name="android.permission.MANAGE_EXTERNAL_STORAGE"' "$MANIFEST"
+grep -q 'android:name="android.intent.category.LAUNCHER"' "$MANIFEST"
+# Ensure the new activity is a child of application, after its opening tag.
+grep -q 'tools:ignore="DataExtractionRules">' "$MANIFEST"
 
-# Ensure terminal flavor resources only; no Vim flavor is built.
+# Basic XML well-formedness check is done by the Android manifest merger in Gradle.
