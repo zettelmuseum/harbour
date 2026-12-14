@@ -44,6 +44,14 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Cache Android SDK platform and build tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/platforms/android-34
+            ${{ env.ANDROID_HOME }}/build-tools/34.0.0
+          key: android-sdk-34-build-tools-34.0.0
+
       - name: Cache Android NDK
         id: ndk-cache
         uses: actions/cache@v4
@@ -111,6 +119,16 @@ jobs:
       - name: Package DroidVim terminal and Harbour runtime
         run: |
           bash scripts/package-droidvim-terminal.sh "$RUNNER_TEMP/package" "$HARBOUR_PREFIX"
+
+      - name: Cache terminal Gradle outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/package/droidvim/.gradle
+            ${{ runner.temp }}/package/droidvim/term/build
+            ${{ runner.temp }}/package/droidvim/emulatorview/build
+            ${{ runner.temp }}/package/droidvim/libtermexec/build
+          key: terminal-arm64-gradle8.2-ndk${{ env.ANDROID_NDK_VERSION }}-droidvim-b33760e-harbour-v3.2.0
 
       - name: Build arm64 terminal APK
         working-directory: ${{ runner.temp }}/package/droidvim
