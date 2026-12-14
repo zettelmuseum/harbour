@@ -57,6 +57,7 @@ jobs:
           test -s "$APP/term/src/main/assets/harbour/libhbgt.a"
           test ! -e "$APP/term/src/main/assets/harbour.tar.xz"
           grep -q 'HarbourLauncher.install(context);' "$APP/term/src/main/java/jackpal/androidterm/TermService.java"
+          grep -q 'doInstall = false;' "$APP/term/src/main/java/jackpal/androidterm/Term.java"
           grep -q 'signingConfig signingConfigs.debug' "$APP/term/build.gradle"
           grep -q 'libhbct.a' "$APP/term/src/main/java/jackpal/androidterm/HarbourLauncher.java"
           grep -q 'HB_INSTALL_BIN=' "$APP/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
