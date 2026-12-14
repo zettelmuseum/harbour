@@ -16,15 +16,15 @@ git -C "$APP" checkout --detach "$DROIDVIM_COMMIT"
 
 # Apply explicit Android/ABI settings and fail if the pinned upstream layout
 # changes. This makes source drift visible instead of silently packaging wrong.
-perl -0pi -e "s/'targetSdk'\\s*:\\s*28/'targetSdk'   : 34/; s/'minSdk'\\s*:\\s*21/'minSdk'      : 23/; s/abiX86 = true/abiX86 = false/" "$APP/build.gradle"
+perl -0pi -e "s/'targetSdk'\s*:\s*28/'targetSdk'   : 34/; s/'minSdk'\s*:\s*21/'minSdk'      : 23/; s/abiX86 = true/abiX86 = false/" "$APP/build.gradle"
 grep -q "'targetSdk'[[:space:]]*:[[:space:]]*34" "$APP/build.gradle"
 grep -q "'minSdk'[[:space:]]*:[[:space:]]*23" "$APP/build.gradle"
 grep -q 'abiX86 = false' "$APP/build.gradle"
 
 # Give the terminal flavor its own package identity. Keep both existing
 # defaultConfig blocks and inject applicationId only once.
-perl -0pi -e 's/defaultConfig \\{/defaultConfig {\\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
-perl -0pi -e "s/if \\(abiArm\\) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/; s/if \\(abiArm\\) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/" "$APP/term/build.gradle"
+perl -0pi -e 's/defaultConfig \{/defaultConfig {\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
+perl -0pi -e "s/if \(abiArm\) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/; s/if \(abiArm\) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/" "$APP/term/build.gradle"
 grep -q 'applicationId "de.harbour.android"' "$APP/term/build.gradle"
 grep -q "abiFilters 'arm64-v8a'" "$APP/term/build.gradle"
 grep -q "include 'arm64-v8a'" "$APP/term/build.gradle"
@@ -38,15 +38,15 @@ SHELL="$APP/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
 
 # TermService constructs PATH in getInitialCommand(); prepend Harbour before
 # the normal terminal directories, retaining the upstream PATH tail.
-perl -0pi -e 's#mPATH = mAPPFILES \\+ "/bin:" \\+ mAPPFILES \\+ "/usr/bin" \\+ ":" \\+ System.getenv\\("PATH"\\);#mPATH = mAPPFILES + "/harbour/bin:" + mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#' "$SERVICE"
+perl -0pi -e 's#mPATH = mAPPFILES \+ "/bin:" \+ mAPPFILES \+ "/usr/bin" \+ ":" \+ System.getenv\("PATH"\);#mPATH = mAPPFILES + "/harbour/bin:" + mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#' "$SERVICE"
 grep -q 'mAPPFILES + "/harbour/bin:"' "$SERVICE"
 
 # Install into app-private storage before the service starts its sessions.
-perl -0pi -e 's/mAPPFILES = context\\.getFilesDir\\(\\)\\.toString\\(\\);/mAPPFILES = context.getFilesDir().toString();\\n        HarbourInstaller.install(context);/' "$SERVICE"
+perl -0pi -e 's/mAPPFILES = context\.getFilesDir\(\)\.toString\(\);/mAPPFILES = context.getFilesDir().toString();\n        HarbourInstaller.install(context);/' "$SERVICE"
 grep -q 'HarbourInstaller.install(context);' "$SERVICE"
 
 # Export Harbour's relocation paths to the shell alongside DroidVim's env.
-perl -0pi -e 's/envList\\.add\\("PATH=" \\+ TermService\\.getPATH\\(\\)\\);/envList.add("PATH=" + TermService.getPATH());\\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "\/harbour");\\n        envList.add("HB_LIB_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/lib");\\n        envList.add("HB_INC_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/include");/' "$SHELL"
+perl -0pi -e 's/envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);/envList.add("PATH=" + TermService.getPATH());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "\/harbour");\n        envList.add("HB_LIB_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/lib");\n        envList.add("HB_INC_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/include");/' "$SHELL"
 grep -q 'HB_INSTALL_PREFIX=' "$SHELL"
 
 cat > "$APP/term/src/main/java/jackpal/androidterm/HarbourInstaller.java" <<'JAVA'
@@ -180,8 +180,8 @@ MANIFEST="$APP/term/src/main/AndroidManifest.xml"
 # The upstream manifest already declares MANAGE_EXTERNAL_STORAGE. Move the
 # launcher category from Term to the small permission gate. Insert the activity
 # only after the complete application start tag (not inside its attributes).
-perl -0pi -e 's/\\s*<category android:name="android.intent.category.LAUNCHER"\\s*\\/>//' "$MANIFEST"
-perl -0pi -e 's#(<application(?:(?!>).)*tools:ignore="DataExtractionRules">)#$1\\n        <activity android:name=".HarbourPermissionActivity" android:exported="true" android:theme="@style/App_Theme_Light">\\n            <intent-filter>\\n                <action android:name="android.intent.action.MAIN"/>\\n                <category android:name="android.intent.category.LAUNCHER"/>\\n            </intent-filter>\\n        </activity>#s' "$MANIFEST"
+perl -0pi -e 's/\s*<category android:name="android.intent.category.LAUNCHER"\s*\/>//' "$MANIFEST"
+perl -0pi -e 's#(<application(?:(?!>).)*tools:ignore="DataExtractionRules">)#$1\n        <activity android:name=".HarbourPermissionActivity" android:exported="true" android:theme="@style/App_Theme_Light">\n            <intent-filter>\n                <action android:name="android.intent.action.MAIN"/>\n                <category android:name="android.intent.category.LAUNCHER"/>\n            </intent-filter>\n        </activity>#s' "$MANIFEST"
 grep -q 'android:name=".HarbourPermissionActivity"' "$MANIFEST"
 grep -q 'android:name="android.permission.MANAGE_EXTERNAL_STORAGE"' "$MANIFEST"
 grep -q 'android:name="android.intent.category.LAUNCHER"' "$MANIFEST"
