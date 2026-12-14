@@ -1,58 +1,60 @@
-# Reproducible build details
+# Build and toolchain
 
-## Harbour toolchain
+## Pinned inputs
 
-Harbour 3.2.0 explicitly supports `HB_PLATFORM=android`; upstream `config/android/clang.mk` includes the Linux Clang rules, while `config/android/libs.mk` removes Linux-only `rt`/ `pthread` and adds Android `log`. The build therefore uses NDK Clang and Android/Bionic, not a Linux cross-compiler and not musl.
+- Harbour: `harbour/core`, tag `v3.2.0`, commit `a7e5dd2b8c6b53d44c69b351f5fddf9c87854ada`.
+- Android terminal: `bilbodabbinz361/droidvim`, commit `b33760e123edf0472a1785b7140bda8c9c77c0b4`.
+- ABI: `arm64-v8a`; Android min SDK 23; target/compile SDK 34.
+- NDK: `26.3.11579264`; NDK Clang target driver `aarch64-linux-android23-clang`.
+- Java 17; Gradle 8.2; upstream Android Gradle Plugin 8.1.4.
 
-The target ABI is AArch64. The NDK's API-qualified driver is `aarch64-linux-android23-clang` (API 23 is the app minimum). The build uses static Harbour archives (`HB_BUILD_DYN=no`) and disables Harbour shared-mode executables (`HB_BUILD_SHARED=no`). Android's C runtime and system libraries remain dynamically provided by Android; do not describe the resulting ELF files as completely self-contained.
+## Harbour build
 
-### Build command
+The upstream v3.2.0 tree explicitly provides `config/android/clang.mk` and `config/android/libs.mk`. The Android configuration reuses Linux Clang rules and removes Linux-only system libraries while adding Android `log`. The build is therefore NDK Clang + Bionic, not a Linux/musl cross-build.
 
-The canonical command is implemented in `scripts/build-harbour.sh`. Its effective upstream options are:
+Canonical script: `scripts/build-harbour.sh`.
+
+Effective build configuration:
 
 ```sh
-make -j install \
-  HB_PLATFORM=android HB_COMPILER=clang HB_CPU=arm64 \
-  HB_BUILD_MODE=c HB_BUILD_DYN=no HB_BUILD_CONTRIB_DYN=no \
-  HB_BUILD_SHARED=no HB_BUILD_3RDEXT=no HB_BUILD_CONTRIBS=no \
-  HB_BUILD_STRIP=all HB_INSTALL_PREFIX="$HARBOUR_PREFIX"
+HB_PLATFORM=android
+HB_COMPILER=clang
+HB_CPU=arm64
+HB_BUILD_MODE=c
+HB_BUILD_OPTIM=yes
+HB_BUILD_DYN=no
+HB_BUILD_SHARED=no
+HB_BUILD_3RDEXT=no
+HB_BUILD_STRIP=all
+HB_INSTALL_PREFIX="$HARBOUR_PREFIX"
 ```
 
-The script also sets optimization, Android API flags and 16 KiB maximum/common ELF page-size linker flags. If upstream Harbour changes its accepted CPU spelling or linker rules, fix the script only after checking the v3.2.0 makefiles and preserve the toolchain details here.
+The Harbour top-level Makefile includes the core utilities and contrib utility tree for a normal full build. Do not claim that optional third-party extensions are built: `HB_BUILD_3RDEXT=no` deliberately excludes those. `HB_BUILD_CONTRIBS` is not a recognized global switch in the pinned v3.2.0 `config/global.mk`; it must not be used as evidence that contrib utilities are excluded.
 
-## Expected install tree
+The produced Harbour archives and command binaries are statically built where supported by Harbour's make configuration. Android Bionic and platform libraries remain runtime dependencies. “Static” does not mean a freestanding ELF with no Android system-library dependency.
 
-The Harbour install prefix is a relocatable directory containing (depending on upstream install targets):
+The linker receives 16 KiB maximum/common page-size flags. The workflow must inspect each executable's ELF header and LOAD segment alignment, not merely trust the compiler exit status.
 
-- `bin/`: Harbour compiler, `hbmk2`, runner and built command-line utilities.
-- `lib/`: static Harbour libraries used by hbmk2 to compile xBase programs.
-- `include/`: Harbour C headers.
-- `share/`: runtime data, language files and support resources.
+## Build and cache layout
 
-The Android app must copy this tree into its private internal files directory at first launch (for example `$APPFILES/harbour`). Executables must not be run directly from APK assets or shared external storage. The terminal's `PATH` must include `$APPFILES/harbour/bin`; `HB_INSTALL_PREFIX`, `HB_LIB_INSTALL` and `HB_INC_INSTALL` must refer to the extracted prefix.
+Workflow: `.github/workflows/android.yml`.
 
-## Caching policy
+Cached inputs/products:
+1. Android API 34 platform and build-tools 34.0.0.
+2. NDK 26.3.11579264.
+3. Harbour v3.2.0 source archive.
+4. Harbour object/library/install outputs, keyed by ABI, API, NDK, source commit and build mode.
+5. Pinned DroidVim checkout.
+6. Gradle dependency and project build caches.
 
-CI should cache all reproducible inputs and expensive build products:
+Never reuse native object files across a different NDK, API, ABI, Harbour commit or compiler flags. Source-download caches may be broader than object caches; compiled caches may not.
 
-1. Gradle wrapper distributions and dependency caches.
-2. Android SDK/NDK installation or the NDK archive.
-3. Harbour v3.2.0 source archive (keyed by exact tag and SHA-256).
-4. Harbour object files and install tree (keyed by source SHA, NDK version, API, ABI and build flags).
-5. DroidVim terminal source checkout (keyed by exact commit).
-6. Gradle build outputs where safe.
+## Diagnostics and outputs
 
-Never restore a native object cache across different NDK versions, target API levels, ABI, Harbour revisions or build flags. Cache keys must include those values; use a restore prefix only for downloads, not for incompatible compiled objects.
+The workflow uploads the APK plus metadata, APK listing, badging and SHA-256. A successful build must additionally verify:
+- `hbmk2` and `harbour` exist and are executable.
+- Every ELF executable is AArch64 and has 16 KiB-compatible LOAD alignment.
+- The APK contains only `arm64-v8a` native libraries.
+- Package id is `de.harbour.android`, min SDK 23 and target SDK 34.
 
-## Diagnostics
-
-Record at least:
-
-- Harbour tag and source commit.
-- NDK revision, Clang version, Java and Gradle versions.
-- `HB_PLATFORM`, `HB_COMPILER`, API, ABI and all non-default Harbour flags.
-- Every executable's `file` output and ELF machine.
-- `readelf -lW` LOAD segment alignment (must be at least 0x4000).
-- APK ABI contents, package id, min/target SDK and SHA-256.
-
-The first release-quality run must verify the Android ELF output rather than merely trusting that the make command exited successfully.
+The first Actions run is not an acceptance test unless it produces a job, a build log and an APK artifact. Keep failed-run diagnostics; never mark the APK complete based on repository commits alone.
