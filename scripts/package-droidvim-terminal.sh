@@ -14,28 +14,28 @@ git -C "$APP" checkout --detach "$DROIDVIM_COMMIT"
 git -C "$APP" reset --hard "$DROIDVIM_COMMIT"
 git -C "$APP" clean -fdx
 
-perl -0pi -e "s/'targetSdk'\\s*:\\s*28/'targetSdk'   : 34/; s/'minSdk'\\s*:\\s*21/'minSdk'      : 23/; s/abiX86 = true/abiX86 = false/; s#// 'NDK'\\s*:\\s*'[^']*'#'NDK' : '26.3.11579264'#" "$APP/build.gradle"
+perl -0pi -e "s/'targetSdk'\s*:\s*28/'targetSdk'   : 34/; s/'minSdk'\s*:\s*21/'minSdk'      : 23/; s/abiX86 = true/abiX86 = false/; s#// 'NDK'\s*:\s*'[^']*'#'NDK' : '26.3.11579264'#" "$APP/build.gradle"
 grep -q "'targetSdk'[[:space:]]*:[[:space:]]*34" "$APP/build.gradle"
 grep -q "'minSdk'[[:space:]]*:[[:space:]]*23" "$APP/build.gradle"
 grep -q "'NDK'[[:space:]]*:[[:space:]]*'26.3.11579264'" "$APP/build.gradle"
 
-perl -0pi -e 's/subprojects \\{\\n    def androidHome.*?\\n\\}\\n//s' "$APP/build.gradle"
+perl -0pi -e 's/subprojects \{\n    def androidHome.*?\n\}\n//s' "$APP/build.gradle"
 if grep -q 'android-sdk-manager' "$APP/build.gradle"; then exit 1; fi
-perl -0pi -e 's/\\s+-XX:MaxPermSize=\\S+//g' "$APP/gradle.properties"
+perl -0pi -e 's/\s+-XX:MaxPermSize=\S+//g' "$APP/gradle.properties"
 
 # One ABI in both the app and its native PTY dependency; no 32-bit transitive .so.
-perl -0pi -e 's/defaultConfig \\{/defaultConfig {\\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
+perl -0pi -e 's/defaultConfig \{/defaultConfig {\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
 for module in term libtermexec; do
   f="$APP/$module/build.gradle"
-  perl -0pi -e "s/if \\(abiArm\\) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/g; s/if \\(abiArm\\) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/g; s/jniLibs\\.srcDirs \\+= .*\\n//g" "$f"
+  perl -0pi -e "s/if \(abiArm\) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/g; s/if \(abiArm\) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/g; s/jniLibs\.srcDirs \+= .*\n//g" "$f"
   grep -q "abiFilters 'arm64-v8a'" "$f"
   grep -q "include 'arm64-v8a'" "$f"
 done
 # Terminal flavor does not inherit unrelated DroidVim native tools.
-perl -0pi -e 's/\\s*jniLibs\\.srcDirs \\+= .*\\n//g' "$APP/term/build.gradle"
+perl -0pi -e 's/\s*jniLibs\.srcDirs \+= .*\n//g' "$APP/term/build.gradle"
 
 APP_MK="$APP/term/src/main/jni/Application.mk"
-perl -0pi -e "s/APP_PLATFORM := android-16/APP_PLATFORM := android-23/; s/APP_ABI := .*/APP_ABI := arm64-v8a/; s/APP_LDFLAGS \\+= -Wl,--gc-sections/APP_LDFLAGS += -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384/" "$APP_MK"
+perl -0pi -e "s/APP_PLATFORM := android-16/APP_PLATFORM := android-23/; s/APP_ABI := .*/APP_ABI := arm64-v8a/; s/APP_LDFLAGS \+= -Wl,--gc-sections/APP_LDFLAGS += -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384/" "$APP_MK"
 grep -q 'APP_PLATFORM := android-23' "$APP_MK"
 grep -q 'APP_ABI := arm64-v8a' "$APP_MK"
 grep -q 'max-page-size=16384' "$APP_MK"
@@ -60,13 +60,13 @@ done
 SERVICE="$APP/term/src/main/java/jackpal/androidterm/TermService.java"
 SHELL="$APP/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
 MANIFEST="$APP/term/src/main/AndroidManifest.xml"
-perl -0pi -e 's/mAPPFILES = context\\.getFilesDir\\(\\)\\.toString\\(\\);/mAPPFILES = context.getFilesDir().toString();\\n        HarbourLauncher.install(context);/' "$SERVICE"
-perl -0pi -e 's#mPATH = mAPPFILES \\+ "/bin:" \\+ mAPPFILES \\+ "/usr/bin" \\+ ":" \\+ System.getenv\\("PATH"\\);#mPATH = mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#' "$SERVICE"
-perl -0pi -e 's#mLD_LIBRARY_PATH = mAPPFILES \\+ "/usr/lib";#mLD_LIBRARY_PATH = mAPPLIB;#' "$SERVICE"
+perl -0pi -e 's/mAPPFILES = context\.getFilesDir\(\)\.toString\(\);/mAPPFILES = context.getFilesDir().toString();\n        HarbourLauncher.install(context);/' "$SERVICE"
+perl -0pi -e 's#mPATH = mAPPFILES \+ "/bin:" \+ mAPPFILES \+ "/usr/bin" \+ ":" \+ System.getenv\("PATH"\);#mPATH = mAPPFILES + "/bin:" + mAPPFILES + "/usr/bin" + ":" + System.getenv("PATH");#' "$SERVICE"
+perl -0pi -e 's#mLD_LIBRARY_PATH = mAPPFILES \+ "/usr/lib";#mLD_LIBRARY_PATH = mAPPLIB;#' "$SERVICE"
 grep -q 'HarbourLauncher.install(context);' "$SERVICE"
 grep -q 'mLD_LIBRARY_PATH = mAPPLIB;' "$SERVICE"
 
-perl -0pi -e 's/envList\\.add\\("PATH=" \\+ TermService\\.getPATH\\(\\)\\);/envList.add("PATH=" + TermService.getPATH());\\n        envList.add("APPLIB=" + TermService.getAPPLIB());\\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPLIB());\\n        envList.add("HB_INSTALL_BIN=" + TermService.getAPPFILES() + "\\/bin");\\n        envList.add("HB_INSTALL_LIB=" + TermService.getAPPLIB());/' "$SHELL"
+perl -0pi -e 's/envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);/envList.add("PATH=" + TermService.getPATH());\n        envList.add("APPLIB=" + TermService.getAPPLIB());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPLIB());\n        envList.add("HB_INSTALL_BIN=" + TermService.getAPPFILES() + "\/bin");\n        envList.add("HB_INSTALL_LIB=" + TermService.getAPPLIB());/' "$SHELL"
 grep -q 'HB_INSTALL_PREFIX=' "$SHELL"
 grep -q 'HB_INSTALL_BIN=' "$SHELL"
 grep -q 'HB_INSTALL_LIB=' "$SHELL"
@@ -92,7 +92,7 @@ final class HarbourLauncher {
         try {
             for (String[] tool : tools) {
                 File wrapper = new File(bin, tool[0]);
-                String body = "#!/system/bin/sh\\nexec \"$APPLIB/" + tool[1] + "\" \"$@\"\\n";
+                String body = "#!/system/bin/sh\nexec \"$APPLIB/" + tool[1] + "\" \"$@\"\n";
                 try (FileOutputStream out = new FileOutputStream(wrapper)) {
                     out.write(body.getBytes(StandardCharsets.UTF_8));
                 }
@@ -105,7 +105,7 @@ final class HarbourLauncher {
 }
 JAVA
 rm -f "$APP/term/src/main/java/jackpal/androidterm/HarbourInstaller.java"
-perl -0pi -e 's/\\s*implementation \'org\\.apache\\.commons:commons-compress:[^\']+\'\\n//; s/\\s*implementation \'org\\.tukaani:xz:[^\']+\'\\n//' "$APP/term/build.gradle"
+perl -0pi -e 's/\s*implementation \'org\.apache\.commons:commons-compress:[^\']+\'\n//; s/\s*implementation \'org\.tukaani:xz:[^\']+\'\n//' "$APP/term/build.gradle"
 if grep -Eq 'commons-compress|org.tukaani:xz|harbour.tar.xz|HarbourInstaller' "$APP/term/build.gradle" "$SERVICE"; then
   echo "Archive installer/dependencies remain" >&2; exit 1
 fi
@@ -133,8 +133,8 @@ public final class HarbourPermissionActivity extends Activity {
     private void launchTerminal() { if (launched || isFinishing()) return; launched = true; startActivity(new Intent(this, Term.class)); finish(); }
 }
 JAVA
-perl -0pi -e 's#<category android:name="android.intent.category.LAUNCHER"\\s*/>##' "$MANIFEST"
-perl -0pi -e 's#(<application\\b[^>]*>)#$1\\n        <activity android:name=".HarbourPermissionActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>#s' "$MANIFEST"
+perl -0pi -e 's#<category android:name="android.intent.category.LAUNCHER"\s*/>##' "$MANIFEST"
+perl -0pi -e 's#(<application\b[^>]*>)#$1\n        <activity android:name=".HarbourPermissionActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>#s' "$MANIFEST"
 grep -q 'android:name=".HarbourPermissionActivity"' "$MANIFEST"
 grep -q 'android:name="android.permission.MANAGE_EXTERNAL_STORAGE"' "$MANIFEST"
 echo "Prepared terminal APK with direct Harbour executables in lib/arm64-v8a."
