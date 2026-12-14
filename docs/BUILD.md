@@ -14,7 +14,7 @@ The upstream v3.2.0 tree explicitly provides `config/android/clang.mk` and `conf
 
 Canonical script: `scripts/build-harbour.sh`.
 
-Before cross-compiling, the script builds the native host `harbour`, `hbpp` and `hbmk2` tools with `HB_BUILD_PARTS=compiler`; this avoids compiling the entire contrib tree for the host. The Android pass builds the complete core utility set and selects the only executable contrib program in the pinned project list, `hbrun`, plus its static dependencies. NDK target-driver wrappers are invoked by absolute path so their sibling-compiler lookup cannot recurse through the PATH shim. Parallel compilation is capped at three jobs by default (`HARBOUR_JOBS` can lower or raise this deliberately).
+Before cross-compiling, the script builds the native host `harbour`, `hbpp` and `hbmk2` tools with `HB_BUILD_PARTS=compiler`; this avoids compiling the entire contrib tree for the host. The Android pass builds the complete core utility set and selects the only executable contrib program in the pinned project list, `hbrun`, plus its static dependencies. NDK target-driver wrappers are invoked by absolute path so their sibling-compiler lookup cannot recurse through the PATH shim. Parallel compilation is capped at three jobs by default (`HARBOUR_JOBS` can lower the cap for constrained runners).
 
 Effective Android build configuration:
 
