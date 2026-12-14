@@ -22,10 +22,10 @@ sed -i "s/'minSdk'[[:space:]]*:[[:space:]]*21/'minSdk'      : 23/" "$APP/build.g
 sed -i 's/abiX86 = true/abiX86 = false/' "$APP/build.gradle"
 sed -i 's/abiArm = true/abiArm = true/' "$APP/build.gradle"
 # The application identity is distinct from DroidVim.
-sed -i '/defaultConfig {/a\        applicationId "de.harbour.android"' "$APP/term/build.gradle"
+sed -i '0,/defaultConfig {/s/defaultConfig {/defaultConfig {\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
 
 mkdir -p "$APP/term/src/main/assets"
-tar -cJf "$APP/term/src/main/assets/harbour.tar.xz" -C "$HARBOUR_PREFIX" .
+tar -cJf "$APP/term/src/main/assets/harbour.tar.xz" -C "$HARBOUR_PREFIX" $(find "$HARBOUR_PREFIX" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
 
 # Extend the existing DroidVim PATH and expose Harbour's relocatable install tree.
 SERVICE="$APP/term/src/main/java/jackpal/androidterm/TermService.java"
@@ -43,6 +43,7 @@ package jackpal.androidterm;
 
 import android.content.Context;
 import android.util.Log;
+import android.system.Os;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream;
@@ -72,6 +73,8 @@ final class HarbourInstaller {
                     if (!out.getCanonicalPath().startsWith(base)) throw new SecurityException("Invalid archive path");
                     if (entry.isDirectory()) {
                         if (!out.mkdirs() && !out.isDirectory()) throw new IllegalStateException("mkdir failed: " + out);
+                    } else if (entry.isSymbolicLink()) {
+                        Os.symlink(entry.getLinkName(), out.getAbsolutePath());
                     } else if (entry.isFile()) {
                         File parent = out.getParentFile();
                         if (!parent.mkdirs() && !parent.isDirectory()) throw new IllegalStateException("mkdir failed: " + parent);
