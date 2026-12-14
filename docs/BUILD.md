@@ -36,7 +36,7 @@ The Harbour top-level Makefile builds the complete core utility set. The contrib
 
 The produced Harbour archives and command binaries are statically built where supported by Harbour's make configuration. Android Bionic and platform libraries remain runtime dependencies. “Static” does not mean a freestanding ELF with no Android system-library dependency.
 
-The linker receives 16 KiB maximum/common page-size flags. The workflow must inspect each executable's ELF header and LOAD segment alignment, not merely trust the compiler exit status.
+The Harbour linker and DroidVim terminal JNI linker receive 16 KiB maximum/common page-size flags. The workflow inspects each Harbour executable and each APK native shared library's ELF LOAD segment alignment, not merely trust the compiler exit status.
 
 ## Build and cache layout
 
