@@ -9,14 +9,18 @@ HOST_TAG="linux-x86_64"
 TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$HOST_TAG/bin"
 API="${ANDROID_API:-23}"
 BUILD_DIR="${HARBOUR_BUILD_DIR:-$HARBOUR_SRC}"
-JOBS="$(getconf _NPROCESSORS_ONLN)"
+JOBS="${HARBOUR_JOBS:-$(getconf _NPROCESSORS_ONLN)}"
+if [ "$JOBS" -gt 3 ]; then JOBS=3; fi
 mkdir -p "$BUILD_DIR" "$HARBOUR_PREFIX" "$RUNNER_TEMP/harbour-tool-bin"
 
 # Expose the Android NDK tools under the compiler/binutils names expected by
 # Harbour's config/android/clang.mk and config/linux/clang.mk.
 WRAP="$RUNNER_TEMP/harbour-tool-bin"
-ln -sf "$TOOLCHAIN/aarch64-linux-android$API-clang" "$WRAP/clang"
-ln -sf "$TOOLCHAIN/aarch64-linux-android$API-clang++" "$WRAP/clang++"
+# The NDK target-driver scripts resolve their sibling clang by dirname "$0".
+# Do not symlink those scripts into WRAP: they would recursively invoke WRAP/clang.
+printf '#!/usr/bin/env bash\nexec "%s/aarch64-linux-android%s-clang" "$@"\n' "$TOOLCHAIN" "$API" > "$WRAP/clang"
+printf '#!/usr/bin/env bash\nexec "%s/aarch64-linux-android%s-clang++" "$@"\n' "$TOOLCHAIN" "$API" > "$WRAP/clang++"
+chmod 0755 "$WRAP/clang" "$WRAP/clang++"
 ln -sf "$TOOLCHAIN/llvm-ar" "$WRAP/ar"
 ln -sf "$TOOLCHAIN/llvm-ranlib" "$WRAP/ranlib"
 ln -sf "$TOOLCHAIN/llvm-strip" "$WRAP/strip"
