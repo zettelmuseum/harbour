@@ -93,16 +93,20 @@ make -j"$JOBS" install \
   HB_BUILD_STRIP=all \
   HB_INSTALL_PREFIX="$HARBOUR_PREFIX"
 
-# The contrib orchestrator installs contrib binaries into the source
-# build-tree bin/<platform>/<compiler> directory. Stage hbrun into the same
-# private runtime prefix as the core commands so the APK actually contains it.
-HBRUN_BUILD="$(find "$HARBOUR_SRC/bin/android" -type f -name hbrun -perm -111 -print -quit)"
-if [ -z "$HBRUN_BUILD" ]; then
-  echo "Android hbrun executable was not produced by contrib/hbrun/hbrun.hbp" >&2
-  find "$HARBOUR_SRC/bin/android" -maxdepth 5 -type f -print | sort
+# The contrib orchestrator installs executable tools into the source
+# build-tree bin/android/clang rather than HB_INSTALL_PREFIX. Stage every
+# executable produced there, not only hbrun, into the app's runtime prefix.
+CONTRIB_BIN_DIR="$HARBOUR_SRC/bin/android/clang"
+if [ ! -d "$CONTRIB_BIN_DIR" ]; then
+  echo "Android contrib output directory is missing: $CONTRIB_BIN_DIR" >&2
+  find "$HARBOUR_SRC/bin" -maxdepth 5 -type f -print | sort
   exit 1
 fi
-install -D -m 0755 "$HBRUN_BUILD" "$HARBOUR_PREFIX/bin/hbrun"
+mkdir -p "$HARBOUR_PREFIX/bin"
+while IFS= read -r -d '' executable; do
+  install -m 0755 "$executable" "$HARBOUR_PREFIX/bin/$(basename "$executable")"
+done < <(find "$CONTRIB_BIN_DIR" -maxdepth 1 -type f -perm -111 -print0)
+test -x "$HARBOUR_PREFIX/bin/hbrun"
 
 # Reject an empty or obviously host-contaminated install.
 test -x "$HARBOUR_PREFIX/bin/hbmk2"
