@@ -55,7 +55,10 @@ grep -q 'mAPPFILES + "/harbour/bin:"' "$SERVICE"
 
 # Export Harbour's runtime relocation directories to every shell session.
 perl -0pi -e 's/envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);/envList.add("PATH=" + TermService.getPATH());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "\/harbour");\n        envList.add("HB_INSTALL_BIN=" + TermService.getAPPFILES() + "\/harbour\/bin");\n        envList.add("HB_INSTALL_LIB=" + TermService.getAPPFILES() + "\/harbour\/lib");\n        envList.add("HB_INSTALL_INC=" + TermService.getAPPFILES() + "\/harbour\/include");/' "$SHELL"
-grep -q 'HB_INSTALL_PREFIX=' "$SHELL"\ngrep -q 'HB_INSTALL_BIN=' "$SHELL"\ngrep -q 'HB_INSTALL_LIB=' "$SHELL"\ngrep -q 'HB_INSTALL_INC=' "$SHELL"
+grep -q 'HB_INSTALL_PREFIX=' "$SHELL"
+grep -q 'HB_INSTALL_BIN=' "$SHELL"
+grep -q 'HB_INSTALL_LIB=' "$SHELL"
+grep -q 'HB_INSTALL_INC=' "$SHELL"
 
 cat > "$APP/term/src/main/java/jackpal/androidterm/HarbourInstaller.java" <<'JAVA'
 package jackpal.androidterm;
