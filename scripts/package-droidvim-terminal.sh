@@ -21,6 +21,8 @@ sed -i "s/'targetSdk'[[:space:]]*:[[:space:]]*28/'targetSdk'   : 34/" "$APP/buil
 sed -i "s/'minSdk'[[:space:]]*:[[:space:]]*21/'minSdk'      : 23/" "$APP/build.gradle"
 sed -i 's/abiX86 = true/abiX86 = false/' "$APP/build.gradle"
 sed -i 's/abiArm = true/abiArm = true/' "$APP/build.gradle"
+sed -i "s/if (abiArm) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/" "$APP/term/build.gradle"
+sed -i "s/if (abiArm) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/" "$APP/term/build.gradle"
 # The application identity is distinct from DroidVim.
 sed -i '0,/defaultConfig {/s/defaultConfig {/defaultConfig {\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
 
