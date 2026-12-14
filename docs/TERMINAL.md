@@ -37,7 +37,10 @@ After installing the APK and granting all-files access:
 printf 'terminal-ok\\n'
 echo "$PATH"
 command -v harbour
+command -v hbpp
 command -v hbmk2
+command -v hbtest
+command -v hbi18n
 command -v hbrun
 hbmk2 -version
 ```
