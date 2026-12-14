@@ -122,9 +122,9 @@ jobs:
         env:
           HARBOUR_PREFIX: ${{ github.workspace }}/out/harbour
         run: |
-          test -x "$HARBOUR_PREFIX/bin/hbmk2"
-          test -x "$HARBOUR_PREFIX/bin/harbour"
-          test -x "$HARBOUR_PREFIX/bin/hbrun"
+          for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
+            test -x "$HARBOUR_PREFIX/bin/$tool"
+          done
           file "$HARBOUR_PREFIX"/bin/*
           READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           while IFS= read -r -d '' executable; do
