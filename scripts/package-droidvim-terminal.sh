@@ -47,10 +47,13 @@ grep -q 'max-page-size=16384' "$APP_MK"
 rm -rf "$APP/term/src/main/jniLibs"
 NATIVE="$APP/term/src/main/jniLibs/arm64-v8a"
 mkdir -p "$NATIVE"
-declare -A names=([harbour]=libharbour.so [hbpp]=libhbpp.so [hbmk2]=libhbmk2.so [hbtest]=libhbtest.so [hbi18n]=libhbi18n.so [hbrun]=libhbrun.so)
-for tool in "${!names[@]}"; do
-  test -x "$HARBOUR_PREFIX/bin/$tool"
-  install -m 0755 "$HARBOUR_PREFIX/bin/$tool" "$NATIVE/${names[$tool]}"
+for executable in "$HARBOUR_PREFIX"/bin/*; do
+  [ -f "$executable" ] && [ -x "$executable" ] || continue
+  tool="${executable##*/}"
+  install -m 0755 "$executable" "$NATIVE/lib${tool}.so"
+done
+for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
+  test -s "$NATIVE/lib${tool}.so"
 done
 # Keep CT/GT static archives as ordinary APK assets (not ELF loader entries).
 ASSETS="$APP/term/src/main/assets/harbour"
@@ -105,12 +108,23 @@ final class HarbourLauncher {
                 }
             }
         }
-        String[][] tools = {
-            {"harbour", "libharbour.so"}, {"hbpp", "libhbpp.so"},
-            {"hbmk2", "libhbmk2.so"}, {"hbtest", "libhbtest.so"},
-            {"hbi18n", "libhbi18n.so"}, {"hbrun", "libhbrun.so"}
-        };
+        File nativeDir = new File(context.getApplicationInfo().nativeLibraryDir);
+        File[] nativeFiles = nativeDir.listFiles();
+        if (nativeFiles == null) throw new IllegalStateException("Cannot list " + nativeDir);
         try {
+            for (File nativeFile : nativeFiles) {
+                String nativeName = nativeFile.getName();
+                if (!(nativeName.equals("libharbour.so") ||
+                        (nativeName.startsWith("libhb") && nativeName.endsWith(".so")))) continue;
+                String command = nativeName.substring(3, nativeName.length() - 3);
+                File wrapper = new File(bin, command);
+                String body = "#!/system/bin/sh\\nexec \\"$APPLIB/" + nativeName + "\\" \\"$@\\"\\n";
+                try (FileOutputStream out = new FileOutputStream(wrapper)) {
+                    out.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+                if (!wrapper.setExecutable(true, true)) throw new IllegalStateException("chmod failed: " + wrapper);
+            }
+
             for (String[] tool : tools) {
                 File wrapper = new File(bin, tool[0]);
                 String body = "#!/system/bin/sh\nexec \"$APPLIB/" + tool[1] + "\" \"$@\"\n";
