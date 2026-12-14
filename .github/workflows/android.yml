@@ -218,24 +218,28 @@ jobs:
           find term/build/outputs/apk/terminal/release -name '*.apk' -exec cp {} "$GITHUB_WORKSPACE/out/apk/Harbour-3.2.0-android-arm64.apk" \;
           test -s "$GITHUB_WORKSPACE/out/apk/Harbour-3.2.0-android-arm64.apk"
 
-      - name: Validate APK ABI and metadata
+      - name: Validate APK ABI, direct executables and metadata
         run: |
           APK=out/apk/Harbour-3.2.0-android-arm64.apk
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | tee out/apk/badging.txt
           unzip -l "$APK" | tee out/apk/apk-files.txt
-          grep -q 'lib/arm64-v8a/' out/apk/apk-files.txt
-          unzip -p "$APK" assets/harbour.tar.xz > "$RUNNER_TEMP/harbour-runtime.tar.xz"
-          tar -tJf "$RUNNER_TEMP/harbour-runtime.tar.xz" > out/apk/harbour-archive-files.txt
-          grep -Fq '/bin/hbrun' out/apk/harbour-archive-files.txt
+          grep -q 'lib/arm64-v8a/libharbour.so' out/apk/apk-files.txt
+          for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
+            grep -q "lib/arm64-v8a/lib$tool.so" out/apk/apk-files.txt
+          done
           if grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/' out/apk/apk-files.txt; then
             echo "Unexpected non-arm64 native ABI in APK" >&2
             exit 1
           fi
           mkdir -p out/apk/native
           unzip -q "$APK" 'lib/arm64-v8a/*.so' -d out/apk/native
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           for native_so in out/apk/native/lib/arm64-v8a/*.so; do
             test -f "$native_so"
-            alignments="$("$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -lW "$native_so" | awk '$1 == "LOAD" { print $NF }')"
+            header="$("$READELF" -h "$native_so")"
+            grep -q 'Machine:.*AArch64' <<< "$header"
+            grep -q 'Type:.*DYN' <<< "$header"
+            alignments="$("$READELF" -lW "$native_so" | awk '$1 == "LOAD" { print $NF }')"
             test -n "$alignments"
             while IFS= read -r align; do
               value=$((16#${align#0x}))
@@ -245,6 +249,7 @@ jobs:
               fi
             done <<< "$alignments"
           done
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK" | tee out/apk/SHA256SUMS
 
       - name: Build metadata
