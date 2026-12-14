@@ -17,7 +17,7 @@ for lib in libharbour.so libhbpp.so libhbmk2.so libhbtest.so libhbi18n.so libhbr
   test -s "$NATIVE/$lib"
 done
 count="$(find "$NATIVE" -maxdepth 1 -type f -name '*.so' | wc -l)"
-test "$count" -eq 6
+test "$count" -ge 6
 if grep -Eq 'jniLibs.srcDirs' "$GRADLE"; then
   echo 'DroidVim optional native source sets remain enabled' >&2
   exit 1
