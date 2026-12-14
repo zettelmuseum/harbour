@@ -3,16 +3,17 @@ set -euo pipefail
 
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must point to the installed NDK}"
 : "${HARBOUR_SRC:?HARBOUR_SRC must point to Harbour v3.2.0 sources}"
-: "${HARBOUR_PREFIX:?HARBOUR_PREFIX is the staging install prefix}"
+: "${HARBOUR_PREFIX:?HARBOUR_PREFIX is the Android staging install prefix}"
 
 HOST_TAG="linux-x86_64"
 TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$HOST_TAG/bin"
 API="${ANDROID_API:-23}"
-BUILD_DIR="${HARBOUR_BUILD_DIR:-$RUNNER_TEMP/harbour-build}"
+BUILD_DIR="${HARBOUR_BUILD_DIR:-$HARBOUR_SRC}"
+JOBS="$(getconf _NPROCESSORS_ONLN)"
 mkdir -p "$BUILD_DIR" "$HARBOUR_PREFIX" "$RUNNER_TEMP/harbour-tool-bin"
 
-# NDK's API-qualified Clang drivers are exposed under the compiler names
-# expected by Harbour's config/linux/clang.mk. LLVM binutils are target-neutral.
+# Expose the Android NDK tools under the compiler/binutils names expected by
+# Harbour's config/android/clang.mk and config/linux/clang.mk.
 WRAP="$RUNNER_TEMP/harbour-tool-bin"
 ln -sf "$TOOLCHAIN/aarch64-linux-android$API-clang" "$WRAP/clang"
 ln -sf "$TOOLCHAIN/aarch64-linux-android$API-clang++" "$WRAP/clang++"
@@ -23,10 +24,48 @@ ln -sf "$TOOLCHAIN/llvm-nm" "$WRAP/nm"
 ln -sf "$TOOLCHAIN/llvm-objcopy" "$WRAP/objcopy"
 export PATH="$WRAP:$TOOLCHAIN:$PATH"
 
-# Keep target flags explicit. Android's config/android files intentionally
-# reuse the Linux Clang rules and add Android-specific system libraries.
+cd "$HARBOUR_SRC"
+
+# Harbour cross-builds require native host executables (harbour, hbpp and
+# hbmk2) to translate Harbour sources into C and run build scripts. The
+# upstream README explicitly says to build the host tools first; no install
+# target is needed. This output lives under bin/linux/<compiler>/ and is
+# preserved by the Harbour source/build cache.
+echo "Building native Harbour host tools..."
+make -j"$JOBS" \
+  HB_BUILD_MODE=c \
+  HB_BUILD_OPTIM=yes \
+  HB_BUILD_DYN=no \
+  HB_BUILD_CONTRIB_DYN=no \
+  HB_BUILD_SHARED=no \
+  HB_BUILD_3RDEXT=no \
+  HB_BUILD_STRIP=all
+
+HOST_HARBOUR="$(find "$HARBOUR_SRC/bin" -type f -name harbour -perm -111 -print -quit)"
+test -n "$HOST_HARBOUR" || {
+  echo "Native host Harbour compiler was not produced" >&2
+  find "$HARBOUR_SRC/bin" -maxdepth 4 -type f -print | sort
+  exit 1
+}
+HOST_BIN_DIR="$(dirname "$HOST_HARBOUR")"
+for tool in harbour hbpp hbmk2; do
+  test -x "$HOST_BIN_DIR/$tool" || {
+    echo "Missing native host tool: $HOST_BIN_DIR/$tool" >&2
+    find "$HARBOUR_SRC/bin" -maxdepth 4 -type f -print | sort
+    exit 1
+  }
+done
+export HB_HOST_BIN="$HOST_BIN_DIR"
+echo "Harbour host tools: $HB_HOST_BIN"
+"$HB_HOST_BIN/harbour" -version
+"$HB_HOST_BIN/hbmk2" -version
+
+# Android ARM64 cross-build. Harbour's Android config uses NDK Clang and
+# Bionic libraries (log/m/dl); HB_BUILD_DYN=no keeps Harbour runtime libraries
+# static. Android system libraries remain dynamically supplied by Android.
 export HB_PLATFORM=android
 export HB_COMPILER=clang
+export HB_CPU=arm64
 export HB_BUILD_MODE=c
 export HB_BUILD_OPTIM=yes
 export HB_BUILD_DYN=no
@@ -37,15 +76,16 @@ export HB_BUILD_3RDEXT=no
 export HB_USER_CFLAGS="-O2 -fPIC -D__ANDROID_API__=$API"
 export HB_USER_LDFLAGS="-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 export CC=clang
-export AR=llvm-ar
-export RANLIB=llvm-ranlib
-export STRIP=llvm-strip
+export AR=ar
+export RANLIB=ranlib
+export STRIP=strip
 
-cd "$HARBOUR_SRC"
-make -j"$(getconf _NPROCESSORS_ONLN)" install \
+echo "Building Harbour for Android ARM64..."
+make -j"$JOBS" install \
   HB_PLATFORM=android \
   HB_COMPILER=clang \
   HB_CPU=arm64 \
+  HB_HOST_BIN="$HOST_BIN_DIR" \
   HB_BUILD_MODE=c \
   HB_BUILD_DYN=no \
   HB_BUILD_CONTRIB_DYN=no \
@@ -57,6 +97,7 @@ make -j"$(getconf _NPROCESSORS_ONLN)" install \
 # Reject an empty or obviously host-contaminated install.
 test -x "$HARBOUR_PREFIX/bin/hbmk2"
 test -x "$HARBOUR_PREFIX/bin/harbour"
+file "$HARBOUR_PREFIX"/bin/*
 if find "$HARBOUR_PREFIX" -type f -perm -111 -print0 | xargs -0 -r file | grep -E 'x86-64|Intel 80386|ELF 32-bit'; then
   echo "Non-ARM64 executable found in Harbour staging tree" >&2
   exit 1
