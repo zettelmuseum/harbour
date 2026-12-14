@@ -25,6 +25,10 @@ perl -0pi -e 's/\s+-XX:MaxPermSize=\S+//g' "$APP/gradle.properties"
 
 # One ABI in both the app and its native PTY dependency; no 32-bit transitive .so.
 perl -0pi -e 's/defaultConfig \{/defaultConfig {\n        applicationId "de.harbour.android"/' "$APP/term/build.gradle"
+# Release APKs must be signed to be installable; use AGP's generated debug key
+# for sideload/testing builds (not a Play Store production signing identity).
+perl -0pi -e 's/release \{/release {\n            signingConfig signingConfigs.debug/' "$APP/term/build.gradle"
+grep -q 'signingConfig signingConfigs.debug' "$APP/term/build.gradle"
 for module in term libtermexec; do
   f="$APP/$module/build.gradle"
   perl -0pi -e "s/if \(abiArm\) abiFilters 'arm64-v8a', 'armeabi-v7a'/abiFilters 'arm64-v8a'/g; s/if \(abiArm\) include 'arm64-v8a', 'armeabi-v7a'/include 'arm64-v8a'/g; s/jniLibs\.srcDirs \+= .*\n//g" "$f"
