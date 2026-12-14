@@ -2,46 +2,35 @@
 
 ## Terminal implementation
 
-The intended terminal is the existing DroidVim terminal module, not a WebView or a newly written terminal widget. The pinned source revision is:
+The app reuses the DroidVim terminal module at pinned commit `b33760e123edf0472a1785b7140bda8c9c77c0b4`, retaining its PTY, native `:libtermexec`, EmulatorView renderer, terminal input, keyboard, colors, cursor and session support. Only the `terminal` product flavor is built; Vim UI/runtime are not part of this Harbour app.
 
-- Repository: https://github.com/bilbodabbinz361/droidvim
-- Commit: `b33760e123edf0472a1785b7140bda8c9c77c0b4`
-- App module: `:term`
-- Terminal renderer/session: `EmulatorView`, `TermView`, `ShellTermSession`, `TermExec`, `TermService`.
-- Native PTY implementation: `:libtermexec`.
-- Flavor to retain: `terminal`; do not include the Vim flavor, Vim runtime or Vim native libraries.
+The packaging script is `scripts/package-droidvim-terminal.sh`. It patches and validates the expected upstream source patterns; if DroidVim changes, the script should fail rather than silently produce a partially integrated app.
 
-The DroidVim terminal already provides the interactive PTY, keyboard, terminal escape-sequence handling, color and cursor support, window/session management and terminal preferences. Preserve that implementation when updating the source revision.
+## Harbour runtime
 
-## Harbour runtime integration
-
-Harbour's install prefix must be extracted into app-private storage (not shared storage), because Android does not guarantee executable permission or direct execution from shared storage. Suggested location:
+The Harbour install tree is packed into `term/src/main/assets/harbour.tar.xz` and extracted on first service startup to app-private storage:
 
 `$APPFILES/harbour/`
 
-At session start, prepend:
+Executables must run from app-private internal storage. Do not execute Harbour binaries directly from APK assets or shared external storage.
 
-`$APPFILES/harbour/bin:$APPFILES/bin:$APPFILES/usr/bin`
-
-to `PATH`. Export:
+The terminal environment prepends `$APPFILES/harbour/bin` to `PATH` and exports:
 
 - `HB_INSTALL_PREFIX=$APPFILES/harbour`
 - `HB_LIB_INSTALL=$APPFILES/harbour/lib`
 - `HB_INC_INSTALL=$APPFILES/harbour/include`
-- `HB_LANG_INSTALL=$APPFILES/harbour/share` (when that directory exists)
-- `HB_ARCH=android-arm64` only if this exact value is accepted by the v3.2.0 build/runtime; do not set it blindly.
 
-Harbour programs and the compiler must use Android's Bionic runtime. Do not copy host Linux binaries into the APK.
+Harbour share/runtime data, if installed by upstream, remains under `$APPFILES/harbour/share`. The full prefix is preserved rather than selectively copying binaries, so symlinks, libraries, headers and data files remain available.
 
-## All files access
+## All-files access
 
-The manifest declares `android.permission.MANAGE_EXTERNAL_STORAGE`. On Android 11 and later, this is a special app-op: the user must explicitly enable "Allow access to manage all files" in system Settings. A permission declaration by itself is insufficient. The launcher should check `Environment.isExternalStorageManager()` and, if false, open `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` for the app (falling back to `ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION` where necessary). Resume the terminal after returning from Settings.
+The pinned DroidVim manifest already declares `android.permission.MANAGE_EXTERNAL_STORAGE`. The packaging script adds a launcher permission gate that checks `Environment.isExternalStorageManager()` and opens Android Settings for the app on Android 11+.
 
-This access allows ordinary filesystem paths such as `/storage/emulated/0/Download`, subject to Android's protected locations and OEM restrictions. It does not grant root, access to other apps' private data, or universal access to every removable/virtual document provider. Use the Storage Access Framework for those locations.
+This is a special permission; the manifest declaration does not grant it automatically. If the user declines it, the terminal still opens but shared-storage access may be restricted. All-files access does not grant root or access to other apps' private directories, protected Android data, or every document-provider virtual path. Use SAF for provider-only locations.
 
-## Terminal smoke tests
+## Manual terminal smoke test
 
-Run these commands in the app terminal:
+After installing the APK and granting all-files access:
 
 ```sh
 printf 'terminal-ok\\n'
@@ -51,7 +40,7 @@ command -v hbmk2
 hbmk2 -version
 ```
 
-Then compile and execute a minimal program:
+Then compile and execute:
 
 ```sh
 cat > hello.prg <<'EOF'
@@ -63,4 +52,4 @@ hbmk2 hello.prg
 ./hello
 ```
 
-The interactive UI acceptance test must also run a full-screen text program (for example a Harbour GT terminal demo), verify arrow keys, Enter, Ctrl-C, resize/orientation, colors and cursor positioning. Do not treat `printf` alone as proof that the console text interface works.
+Also run an interactive full-screen Harbour GT text program. Verify arrow keys, Enter, Ctrl-C, resize/orientation, colors and cursor positioning. A successful one-line shell command is not proof that the full console text interface works.
