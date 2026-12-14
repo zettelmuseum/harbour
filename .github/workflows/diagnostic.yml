@@ -42,9 +42,11 @@ jobs:
           PREFIX="$RUNNER_TEMP/harbour-prefix"
           mkdir -p "$PREFIX/bin" "$PREFIX/lib"
           for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
-            printf '%s\n' '#!/system/bin/sh' 'exit 0' > "$PREFIX/bin/$tool"
+            cp /bin/true "$PREFIX/bin/$tool"
             chmod 0755 "$PREFIX/bin/$tool"
           done
+          printf 'module-payload' > "$PREFIX/bin/example.hb"
+          chmod 0755 "$PREFIX/bin/example.hb"
           printf 'dummy-ct' > "$PREFIX/lib/libhbct.a"
           printf 'dummy-gt' > "$PREFIX/lib/libhbgt.a"
           bash scripts/package-droidvim-terminal.sh "$RUNNER_TEMP/package" "$PREFIX"
@@ -53,13 +55,16 @@ jobs:
           for lib in libharbour.so libhbpp.so libhbmk2.so libhbtest.so libhbi18n.so libhbrun.so; do
             test -s "$NATIVE/$lib"
           done
-          test -s "$APP/term/src/main/assets/harbour/libhbct.a"
-          test -s "$APP/term/src/main/assets/harbour/libhbgt.a"
+          test -s "$APP/term/src/main/assets/harbour/lib/libhbct.a"
+          test -s "$APP/term/src/main/assets/harbour/lib/libhbgt.a"
           test ! -e "$APP/term/src/main/assets/harbour.tar.xz"
           grep -q 'HarbourLauncher.install(context);' "$APP/term/src/main/java/jackpal/androidterm/TermService.java"
           grep -q 'doInstall = false;' "$APP/term/src/main/java/jackpal/androidterm/Term.java"
           grep -q 'signingConfig signingConfigs.debug' "$APP/term/build.gradle"
-          grep -q 'libhbct.a' "$APP/term/src/main/java/jackpal/androidterm/HarbourLauncher.java"
+          grep -q 'harbour/lib' "$APP/term/src/main/java/jackpal/androidterm/HarbourLauncher.java"
+          test -s "$APP/term/src/main/assets/harbour/lib/example.hb"
+          test ! -e "$NATIVE/libexample.hb.so"
+          grep -q 'buildToolsVersion "34.0.0"' "$APP/term/build.gradle"
           grep -q 'HB_INSTALL_BIN=' "$APP/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
           grep -q 'HB_INSTALL_LIB=' "$APP/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
           grep -q 'HarbourPermissionActivity' "$RUNNER_TEMP/package/droidvim/term/src/main/AndroidManifest.xml"
