@@ -27,6 +27,36 @@ jobs:
         run: |
           bash -n scripts/build-harbour.sh scripts/package-droidvim-terminal.sh
 
+      - name: Cache pinned DroidVim terminal checkout
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/package/droidvim
+          key: droidvim-terminal-b33760e123edf0472a1785b7140bda8c9c77c0b4
+
+      - name: Test terminal packaging transformations
+        env:
+          DROIDVIM_COMMIT: b33760e123edf0472a1785b7140bda8c9c77c0b4
+        run: |
+          PREFIX="$RUNNER_TEMP/harbour-prefix"
+          mkdir -p "$PREFIX/bin"
+          for tool in harbour hbmk2 hbrun; do
+            printf '#!/system/bin/sh\nexit 0\n' > "$PREFIX/bin/$tool"
+            chmod 0755 "$PREFIX/bin/$tool"
+          done
+          bash scripts/package-droidvim-terminal.sh "$RUNNER_TEMP/package" "$PREFIX"
+          APK_ASSETS="$RUNNER_TEMP/package/droidvim/term/src/main/assets"
+          tar -tJf "$APK_ASSETS/harbour.tar.xz" | grep -Eq '(^|/)bin/hbrun        run: |
+          echo "GitHub Actions runner started."
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Commit: $GITHUB_SHA"
+          echo "Event: $GITHUB_EVENT_NAME"
+          uname -a
+
+          grep -q 'HarbourPermissionActivity' "$RUNNER_TEMP/package/droidvim/term/src/main/AndroidManifest.xml"
+          grep -q 'HB_INSTALL_BIN=' "$RUNNER_TEMP/package/droidvim/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
+          grep -q 'HB_INSTALL_LIB=' "$RUNNER_TEMP/package/droidvim/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
+          grep -q 'HB_INSTALL_INC=' "$RUNNER_TEMP/package/droidvim/term/src/main/java/jackpal/androidterm/ShellTermSession.java"
+
       - name: Confirm runner and workflow event
         run: |
           echo "GitHub Actions runner started."
