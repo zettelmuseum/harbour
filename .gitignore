@@ -1,0 +1,6 @@
+/out/
+/.gradle/
+**/build/
+*.apk
+*.aab
+*.tar.xz
