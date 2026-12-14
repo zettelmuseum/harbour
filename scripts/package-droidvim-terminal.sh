@@ -13,6 +13,8 @@ if [ ! -d "$APP/.git" ]; then
 fi
 git -C "$APP" fetch --depth=1 origin "$DROIDVIM_COMMIT"
 git -C "$APP" checkout --detach "$DROIDVIM_COMMIT"
+git -C "$APP" reset --hard "$DROIDVIM_COMMIT"
+git -C "$APP" clean -fdx
 
 # Apply explicit Android/ABI settings and fail if the pinned upstream layout
 # changes. This makes source drift visible instead of silently packaging wrong.
@@ -48,7 +50,7 @@ perl -0pi -e 's/mAPPFILES = context\.getFilesDir\(\)\.toString\(\);/mAPPFILES = 
 grep -q 'HarbourInstaller.install(context);' "$SERVICE"
 
 # Export Harbour's relocation paths to the shell alongside DroidVim's env.
-perl -0pi -e 's/envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);/envList.add("PATH=" + TermService.getPATH());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "\/harbour");\n        envList.add("HB_LIB_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/lib");\n        envList.add("HB_INC_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/include");/' "$SHELL"
+perl -0pi -e 's/envList\.add\("PATH=" \+ TermService\.getPATH\(\)\);/envList.add("PATH=" + TermService.getPATH());\n        envList.add("HB_INSTALL_PREFIX=" + TermService.getAPPFILES() + "\/harbour");\n        envList.add("HB_LIB_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/lib");\n        envList.add("HB_INC_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/include");\\n        envList.add("HB_LANG_INSTALL=" + TermService.getAPPFILES() + "\/harbour\/share");/' "$SHELL"
 grep -q 'HB_INSTALL_PREFIX=' "$SHELL"
 
 cat > "$APP/term/src/main/java/jackpal/androidterm/HarbourInstaller.java" <<'JAVA'
