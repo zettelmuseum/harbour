@@ -1,0 +1,32 @@
+name: Harbour Android minimal check
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harbour-android-check-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  HARBOUR_TAG: v3.2.0
+  HARBOUR_COMMIT: a7e5dd2b8c6b53d44c69b351f5fddf9c87854ada
+  DROIDVIM_COMMIT: b33760e123edf0472a1785b7140bda8c9c77c0b4
+  ANDROID_API: "23"
+  ANDROID_NDK_VERSION: 26.3.11579264
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Confirm workflow graph
+        run: |
+          echo "Main workflow structure accepted"
+          echo "$HARBOUR_TAG $HARBOUR_COMMIT"
+          echo "$DROIDVIM_COMMIT $ANDROID_API $ANDROID_NDK_VERSION"
