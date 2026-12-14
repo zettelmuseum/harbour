@@ -18,7 +18,7 @@ The Harbour ELF executables are packaged directly as native-library entries unde
 
 Despite the `.so` suffix required by Android packaging, these are executable PIE programs, not JNI shared libraries. Android extracts them into the app's `nativeLibraryDir`; wrapper scripts under `$APPFILES/bin` execute them from that location. Harbour ELF files are not copied to app-private storage.
 
-The CT and GT libraries are static archives `libhbct.a` and `libhbgt.a`. They are included as ordinary APK assets and copied on first terminal-service startup to `$APPFILES/harbour/lib`. No XZ archive or runtime decompressor is used.
+The CT and GT libraries are static archives `libhbct.a` and `libhbgt.a`. They are included as ordinary APK assets and copied on first terminal-service startup to `$APPFILES/harbour/lib`. No XZ archive or runtime decompressor is used. The inherited DroidVim terminal settings/runtime installer still references Apache Commons Compress and XZ Java classes, so those small Java dependencies remain in the DEX. They are unrelated to the Harbour payload: no XZ archive is shipped, and no such libraries are placed in APK `lib/arm64-v8a`.
 
 The terminal exports:
 - `PATH=$APPFILES/bin:$APPFILES/usr/bin:$PATH`
