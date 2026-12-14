@@ -24,7 +24,7 @@ The repository starts with the reproducible build definition and technical desig
 
 ## Important runtime design
 
-Harbour executables must live in the app-private executable directory, not in shared storage. Android does not permit reliable execution from arbitrary shared-storage paths. The terminal environment must prepend the Harbour `bin` directory to `PATH`, set `HB_INSTALL_PREFIX`/Harbour include and library paths consistently, and retain the terminal's own `HOME`, `TMPDIR`, `TERM` and `TERMINFO`.
+Harbour executables must live in the app-private executable directory, not in shared storage. Android does not permit reliable execution from arbitrary shared-storage paths. The terminal environment must prepend the Harbour `bin` directory to `PATH`, set `HB_INSTALL_PREFIX`, `HB_INSTALL_BIN`, `HB_INSTALL_LIB` and `HB_INSTALL_INC` consistently, and retain the terminal's own `HOME`, `TMPDIR`, `TERM` and `TERMINFO`.
 
 The app requests Android's "All files access" special permission (`MANAGE_EXTERNAL_STORAGE`). Android 11+ requires the user to grant this separately in Settings; declaring the permission alone does not grant it. SAF remains the fallback for locations that Android does not expose as ordinary filesystem paths.
 
@@ -33,7 +33,7 @@ The app requests Android's "All files access" special permission (`MANAGE_EXTERN
 1. GitHub Actions builds an arm64-v8a APK from pinned sources.
 2. APK contains no 32-bit or x86 native libraries.
 3. Harbour runtime libraries and every built Harbour executable are staged and executable.
-4. In the interactive DroidVim terminal, `hbmk2`, `harbour`, `hbformat`, `hbrun` and the other shipped Harbour commands resolve through `PATH` (commands absent from the upstream build are documented rather than fabricated).
+4. In the interactive DroidVim terminal, `harbour`, `hbpp`, `hbmk2`, `hbtest`, `hbi18n` and `hbrun` resolve through `PATH`.
 5. `hbmk2 hello.prg` compiles a test program and that program runs inside the terminal.
 6. Interactive full-screen/text UI test verifies terminal input, resize, colors and cursor handling.
 7. User can grant all-files access from the app and read/write files under shared storage.
