@@ -81,7 +81,7 @@ for tool in harbour hbpp hbmk2 hbtest hbi18n hbrun; do
   test -s "$NATIVE/lib${tool}.so"
 done
 # Keep CT/GT static archives as ordinary APK assets (not ELF loader entries).
-ASSETS="$APP/term/src/main/assets/harbour"
+ASSETS="$APP/term/src/main/assets/harbour/lib"
 mkdir -p "$ASSETS"
 for library in libhbct.a libhbgt.a; do
   test -s "$HARBOUR_PREFIX/lib/$library"
