@@ -14,7 +14,9 @@ The upstream v3.2.0 tree explicitly provides `config/android/clang.mk` and `conf
 
 Canonical script: `scripts/build-harbour.sh`.
 
-Effective build configuration:
+Before cross-compiling, the script builds the native host `harbour`, `hbpp` and `hbmk2` tools with `HB_BUILD_PARTS=compiler`; this avoids compiling the entire contrib tree for the host. The Android pass builds the complete core utility set and selects the only executable contrib program in the pinned project list, `hbrun`, plus its static dependencies.
+
+Effective Android build configuration:
 
 ```sh
 HB_PLATFORM=android
@@ -25,6 +27,7 @@ HB_BUILD_OPTIM=yes
 HB_BUILD_DYN=no
 HB_BUILD_SHARED=no
 HB_BUILD_3RDEXT=no
+HB_BUILD_CONTRIBS=hbrun
 HB_BUILD_STRIP=all
 HB_INSTALL_PREFIX="$HARBOUR_PREFIX"
 ```
