@@ -3,7 +3,13 @@ name: Harbour Android ARM64
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - "README.md"
+      - "docs/**"
   pull_request:
+    paths-ignore:
+      - "README.md"
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
@@ -201,6 +207,7 @@ jobs:
           key: droidvim-terminal-b33760e123edf0472a1785b7140bda8c9c77c0b4
 
       - name: Cache terminal Gradle outputs
+        id: terminal-gradle-cache
         uses: actions/cache@v4
         with:
           path: |
@@ -208,15 +215,28 @@ jobs:
             ${{ runner.temp }}/package/droidvim/term/build
             ${{ runner.temp }}/package/droidvim/emulatorview/build
             ${{ runner.temp }}/package/droidvim/libtermexec/build
-          key: terminal-arm64-gradle8.2-ndk${{ env.ANDROID_NDK_VERSION }}-droidvim-b33760e-harbour-v3.2.0
+          key: terminal-arm64-gradle8.2-ndk${{ env.ANDROID_NDK_VERSION }}-droidvim-b33760e-harbour-v3.2.0-v2
 
       - name: Build arm64 terminal APK
         working-directory: ${{ runner.temp }}/package/droidvim
         run: |
-          gradle --no-daemon :term:assembleTerminalRelease
+          gradle --configuration-cache --build-cache --parallel --max-workers=3 :term:assembleTerminalRelease
           mkdir -p "$GITHUB_WORKSPACE/out/apk"
           find term/build/outputs/apk/terminal/release -name '*.apk' -exec cp {} "$GITHUB_WORKSPACE/out/apk/Harbour-3.2.0-android-arm64.apk" \;
           test -s "$GITHUB_WORKSPACE/out/apk/Harbour-3.2.0-android-arm64.apk"
+
+      # Save the configuration/build outputs before validation. A failed
+      # validation must not throw away a successful, expensive Gradle build.
+      - name: Save terminal Gradle outputs immediately
+        if: always() && steps.terminal-gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/package/droidvim/.gradle
+            ${{ runner.temp }}/package/droidvim/term/build
+            ${{ runner.temp }}/package/droidvim/emulatorview/build
+            ${{ runner.temp }}/package/droidvim/libtermexec/build
+          key: terminal-arm64-gradle8.2-ndk${{ env.ANDROID_NDK_VERSION }}-droidvim-b33760e-harbour-v3.2.0-v2
 
       - name: Validate APK ABI, direct executables and metadata
         run: |
