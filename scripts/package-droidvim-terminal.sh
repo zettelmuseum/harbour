@@ -15,6 +15,10 @@ git -C "$APP" reset --hard "$DROIDVIM_COMMIT"
 git -C "$APP" clean -fdx
 
 perl -0pi -e "s/'targetSdk'\s*:\s*28/'targetSdk'   : 34/; s/'minSdk'\s*:\s*21/'minSdk'      : 23/; s/abiX86 = true/abiX86 = false/; s#// 'NDK'\s*:\s*'[^']*'#'NDK' : '26.3.11579264'#" "$APP/build.gradle"
+# Pin the exact installed SDK Build Tools; AGP otherwise requests its older
+# default (33.0.1), causing an unplanned SDK download and long configuration.
+perl -0pi -e 's/compileSdkVersion versions.compileSdk/compileSdkVersion versions.compileSdk\n    buildToolsVersion "34.0.0"/' "$APP/term/build.gradle"
+grep -q 'buildToolsVersion "34.0.0"' "$APP/term/build.gradle"
 grep -q "'targetSdk'[[:space:]]*:[[:space:]]*34" "$APP/build.gradle"
 grep -q "'minSdk'[[:space:]]*:[[:space:]]*23" "$APP/build.gradle"
 grep -q "'NDK'[[:space:]]*:[[:space:]]*'26.3.11579264'" "$APP/build.gradle"
